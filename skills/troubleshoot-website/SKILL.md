@@ -46,8 +46,8 @@ dig +short NS DOMAIN; dig +short A DOMAIN; dig +short CAA DOMAIN
 
 Batch `hosting_get-deployment` (the latest build with its log, failure analysis and stored settings), `hosting_nodejs_runtime-logs` (`period: "1h"`, `levels: ["ERROR", "WARN"]`) and `hosting_nodejs_list-environment-variables` (keys only; values always come back masked).
 
-- Latest build `failed`: `hosting_get-deployment` already holds the `analysis` (fetched once per build — the API re-runs it on every call and allows 5 a minute). A wrongly detected framework, output directory or missing `entry_file` is the usual cause: compare the returned `buildSettings` with the project and deploy again with corrected `appType`, `outputDirectory`, `buildScript` or `entryFile`; a Git deploy stores them, so pushes build correctly too. A site deployed on the hosted server from uploaded files has no `hosting_deploy` to repeat: rebuild through `hosting_nodejs_start-build` with the corrected values and store them with `hosting_nodejs_update-build-settings`.
-- Build `completed` but the app errors: read the runtime logs; entries older than `last_deployed_at` belong to the previous deploy. A variable the code reads but the key list lacks is fixed with the `deploy-to-hosting` skill's environment step. `Access denied for user '…'@'::1'` means the app connects to `localhost` — `DB_HOST` must be `127.0.0.1`.
+- Latest build `failed`: `hosting_get-deployment` already holds the `analysis` (fetched once per build — the API re-runs it on every call and allows 5 a minute). A wrongly detected framework, output directory or `entry_file` is the usual cause: compare the returned `buildSettings` with the project and deploy again with corrected `appType`, `outputDirectory`, `buildScript`, `entryFile` or `runtime`; a Git deploy stores them, so pushes build correctly too. A site deployed on the hosted server from uploaded files has no `hosting_deploy` to repeat: rebuild through `hosting_nodejs_start-build` with the corrected values and store them with `hosting_nodejs_update-build-settings`.
+- Build `completed` but the app errors: read the runtime logs; entries older than `last_deployed_at` belong to the previous deploy. A TypeScript `entry_file` (`.ts`, `.mts`, `.tsx`) runs only with `runtime: bun`: deploy again with `runtime: "bun"`, or with the built JavaScript file as `entryFile`. A variable the code reads but the key list lacks is fixed with the `deploy-to-hosting` skill's environment step. `Access denied for user '…'@'::1'` means the app connects to `localhost` — `DB_HOST` must be `127.0.0.1`.
 - Hung process: `hosting_nodejs_restart-application` (restarts without rebuilding).
 
 ### WordPress (`wordpress`)
@@ -95,10 +95,10 @@ Agency, `agency-hosting_ssl_website-status` for each domain: every domain allows
 
 ## Apply the fix
 
-State the cause, the evidence and the single change proposed, and make it only after the user agrees. Then re-run the step 2 check, polling any queued job first, to show the symptom is gone. When the fix needs something the API cannot do, say so and name the hPanel page.
+State the cause, the evidence and the single change proposed, and make it only after the user agrees. On Shared and Cloud, when the fix changes files or databases, offer a fresh backup first with `hosting_backups_create` and poll `hosting_backups_list-requests` every minute until the request is `completed`, or `failed`: then report its `error` and ask whether to go ahead without a backup. A `409` means a backup is already running: follow the request in `backup_request_id`. A `429` means a backup was taken recently: tell the user and go on. A `422` means the plan does not include manual backups (Business and higher plans do): ask the user to confirm the latest automatic backup is recent enough. Then re-run the step 2 check, polling any queued job first, to show the symptom is gone. When the fix needs something the API cannot do, say so and name the hPanel page.
 
 ## Not available through the API
 
-- Website backups and restores — hPanel's Backups page.
+- Restoring a backup, and backups on Agency plans — hPanel's Backups page. On Shared and Cloud, `hosting_backups_list-restores` shows whether a restore is still `processing`, `completed` or `failed`, with the reason in `error`.
 - CPU, memory and process usage for Shared and Cloud plans.
 - PHP error and access logs.
