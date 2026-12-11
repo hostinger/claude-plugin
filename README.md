@@ -46,7 +46,7 @@ Every VPS skill asks before an action that stops, wipes, overwrites or deletes,
 and before a purchase.
 
 The agent picks the right one from your request; you can also name a skill. The
-skills come from [hostinger/api-mcp-server](https://github.com/hostinger/api-mcp-server)
+skills come from [hostinger/mcp](https://github.com/hostinger/mcp)
 and are synced into `skills/` with `node scripts/sync-skills.mjs` — change them
 upstream, not here.
 
