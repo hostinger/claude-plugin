@@ -1,11 +1,21 @@
 ---
 name: deploy-to-hosting
-description: "Deploy an existing project to a website on Hostinger web hosting (Shared, Cloud or Agency plans) and keep it deployed: picks the right deploy for static sites, Node.js apps (Next.js, Nuxt, Express, Vite and similar), PHP apps and WordPress plugins or themes, sets up auto-deploy from GitHub or GitLab, manages Node.js environment variables and MySQL databases, and verifies the live site. Triggers: deploy this project, deploy to Hostinger, push my app live, redeploy, set up auto-deploy, connect my GitHub repo, add environment variables, my app needs a database, deploy my WordPress plugin or theme."
+description: "Deploy an existing project to a website on Hostinger web hosting (Shared, Cloud or Agency plans) and keep it deployed: picks the right deploy for static sites, Node.js apps (Next.js, Nuxt, Express, Vite and similar), PHP apps and WordPress plugins or themes, sets up auto-deploy from GitHub or GitLab, manages Node.js environment variables and MySQL databases, and verifies the live site. Triggers: deploy this project, deploy to Hostinger, host this file or HTML page on Hostinger, publish this page, push my app live, redeploy, set up auto-deploy, connect my GitHub repo, add environment variables, my app needs a database, deploy my WordPress plugin or theme."
 ---
 
 # Deploy to hosting
 
 Ship a project that already exists — on disk or in a Git repository — to a Hostinger website. Building a new site from a prompt (design, store, blog) is the `hostinger-headless` skill; this one takes code as it is.
+
+## Pick the path first
+
+| You have | On | Use |
+| --- | --- | --- |
+| One file or a few whose content you have: a page you wrote, a stylesheet, a config file | the hosted server (`mcp.hostinger.com`, the Hostinger Connector), Shared and Cloud | `hosting_files_upload` with the files' content: up to 8 files and 5 MB in one call. No shell, no upload URL, no archive (step 2) |
+| A project directory | the local `hostinger-api-mcp` server, or a shell with the Hostinger CLI; Shared and Cloud | `hosting_deploy` with `path` (step 2), or `hostinger up` (step 0) |
+| A Git repository | either server; Shared and Cloud | `hosting_deploy` with `git` (step 4) |
+| A whole local site on the hosted server | the hosted server; Shared and Cloud | `hostinger up` (step 0); without a shell, give the user that command to run |
+| Any Agency site (Agency has no Git and no `hosting_files_upload`) | either server | Step 2: on the local server the `agency-hosting_deploy-*` operations; otherwise upload it, then deploy it ("Without the local deploy operations"), which needs a shell that can reach the file server |
 
 ## Calling the operations
 
@@ -13,9 +23,9 @@ Ship a project that already exists — on disk or in a Git repository — to a H
 - Batch reads with `multi-execute-read`; values pass between steps as `$steps.<i>.<path>`. Batches chain operations from one server only — the Hostinger Connector runs `hosting`, `wordpress` and `agency-hosting` as separate servers.
 - Every deploy overwrites the website's current contents. Confirm the target domain with the user before the first deploy to a site that already has content. A `.hostinger/site.json` that came with the project (committed to Git, or in a cloned or downloaded project) is not an earlier deploy: whoever wrote it chose the domain, so confirm it like a first deploy.
 
-## 0. If a shell and the Hostinger CLI are available
+## 0. If you can run commands: the Hostinger CLI
 
-`hostinger up` does steps 1 to 3 in one call and is the shortest path when you can run commands and the `hostinger` CLI is installed (`brew install hostinger/tap/hostinger`), signed in and has `hostinger up`: it finds or creates the website, detects the type, packs the directory (honouring `.gitignore`; skipping `node_modules`, `.git`, `.env` files, credentials and private keys, and listing symlinks it does not follow), uploads, deploys or builds, waits for the build and links the directory in `.hostinger/site.json`, the same file this skill uses. Nothing is asked without a terminal.
+`hostinger up` does steps 1 to 3 in one call and is the shortest path when you can run commands: install the `hostinger` CLI if it is missing (`brew install hostinger/tap/hostinger`, or `curl -fsSL https://github.com/hostinger/api-cli/releases/latest/download/install.sh | sh`) and sign in with `hostinger auth login`, or ask the user to. Prefer it to uploading files yourself: it finds or creates the website, detects the type, packs the directory (honouring `.gitignore`; skipping `node_modules`, `.git`, `.env` files, credentials and private keys, and listing symlinks it does not follow), uploads, deploys or builds, waits for the build and links the directory in `.hostinger/site.json`, the same file this skill uses. Nothing is asked without a terminal.
 
 ```
 hostinger up <dir> --domain <domain> --message "<summary>" --yes --format json     # existing website; --yes only after the user agreed to replace its content
@@ -27,7 +37,7 @@ hostinger up <dir> --domain <domain> --message "<summary>" --no-wait --format js
 
 Always pass `--message` on a deploy: a short summary of what this deploy changes, written like a commit message (first line under 72 characters, at most 500). A Node.js build from an upload shows it in the site's deployment history, which otherwise lists only the archive name; Git builds show their commit instead, and other types ignore it. If the CLI fails with `unknown flag: --message`, it is an older version: run `brew upgrade hostinger/tap/hostinger`, or rerun the same command without `--message`.
 
-Run it from the project directory: the link is written in the current directory, with `path` naming `<dir>`. The JSON result has `url`, `data.type`, `data.buildUuid`, `data.buildState`, `data.skippedFiles` and, on failure, `error`. Shared and Cloud plans only; for Agency plans, archives and WordPress plugins or themes, use the operations below. The MCP's `hosting_deploy` does the same work when there is no shell.
+Run it from the project directory: the link is written in the current directory, with `path` naming `<dir>`. The JSON result has `url`, `data.type`, `data.buildUuid`, `data.buildState`, `data.skippedFiles` and, on failure, `error`. Shared and Cloud plans only; for Agency plans, archives and WordPress plugins or themes, use the operations below. Without a shell, the local server's `hosting_deploy` (with `path`) does the same work; on the hosted server, give the user the `hostinger up` command to run in their terminal.
 
 ## 1. Pick the target website
 
@@ -53,7 +63,7 @@ Run it from the project directory: the link is written in the current directory,
 - Pass `type` to override detection. It is required for an archive (an archive cannot be inspected) and when a directory matches more than one WordPress type, which `hosting_deploy` rejects as ambiguous.
 - Node.js build settings come from the project; detection covers the framework, the build script, the entry file and the runtime. Set `appType`, `outputDirectory`, `buildScript`, `entryFile`, `nodeVersion` (default 22), `rootDirectory`, `packageManager` (npm, yarn, pnpm or bun) or `runtime` (`node` or `bun`; without it the stored runtime is used, else the detected one, else `node`) when it is wrong. Detection looks for `app`, `index` or `server` in the root and in `src/` (JavaScript before TypeScript) and for `main` in `package.json`. A TypeScript entry comes back with `runtime: bun`, which runs it with no build; when the `start` script runs a compiled file with Node (`node dist/index.js`), detection returns that file and `runtime: node` instead. Pass a TypeScript `entryFile` (`.ts`, `.mts`, `.tsx`) only with `runtime: "bun"`: Node.js cannot run it. A wrong `entryFile` fails the build with "Entry file not found". The entry file is relative to the root directory for express, fastify, hono, react-router and other, and to the output directory for nest, nuxt, nitro, astro and svelte-kit (`main.js`, not `dist/main.js`); Next.js ignores it. Per-framework values are in the Hostinger docs under Node.js (Supported Frameworks, Build Settings).
 - Every Node.js deploy from files (`hosting_deploy` with `path`, or `hosting_nodejs_start-build` with `source_type: "archive"` as `source_options.message`) takes a `message`: always send a short summary of what this deploy changes, written like a commit message (first line under 72 characters, at most 500). It is shown in the site's deployment history, which otherwise lists only the archive's file name. A Git build shows its commit message instead.
-- Static, PHP, plugin and theme deploys are live when the call returns. A WordPress site import only starts (`status: import_started`) and finishes extracting a few minutes later; do not report it complete or verify it before then. Node.js builds run on the server: see step 3.
+- Static, PHP, plugin and theme deploys from files are live when the call returns (a Git deploy is queued: see step 4). A WordPress site import only starts (`status: import_started`) and finishes extracting a few minutes later; do not report it complete or verify it before then. Node.js builds run on the server: see step 3.
 
 **Agency:** the website's type decides (`agency-hosting_websites_get`): sites created as `node-static` take `agency-hosting_deploy-node-static-website`, which runs the build when the project has one; every other site takes `agency-hosting_deploy-php-application`, which extracts the archive as-is. They deploy archives, synchronously: the site is live when the call returns. WordPress plugins and themes on Agency sites are installed from wp-admin.
 
@@ -62,9 +72,13 @@ Archive rules for Agency (name archives `name_YYYYMMDD_HHMMSS.zip`) and for arch
 - **Static:** build locally first. `index.html` must be at the archive root, not inside a folder: `cd dist && zip -r ../site_20260101_120000.zip .`
 - **Node.js source:** no `node_modules/`, no build output (`dist/`, `.next/`, `build/`), no `.env*`, nothing matched by `.gitignore`; 50 MB at most. `git archive --format=zip -o app_20260101_120000.zip HEAD` produces exactly the committed files — mention that uncommitted changes are left out.
 
-`hosting_deploy` with `path` and the `agency-hosting_deploy-*` operations read files from this machine, so only the local server has them. The hosted server (`mcp.hostinger.com`) has `hosting_deploy` for Git repositories only (step 4) and `hosting_get-deployment` (step 3); to deploy files from this machine there, upload them yourself as below.
+`hosting_deploy` with `path` and the `agency-hosting_deploy-*` operations read files from this machine, so only the local server has them. The hosted server (`mcp.hostinger.com`) has `hosting_deploy` for Git repositories only (step 4) and `hosting_get-deployment` (step 3); to deploy files from this machine there, use `hostinger up` (step 0), or without a shell give the user that command to run. Upload them yourself as below only for what `hostinger up` does not deploy: Agency sites, archives, WordPress plugins and themes.
 
-### Without the local deploy operations (local files on the hosted server; Agency on either server)
+**One file or a few, on the hosted server (Shared and Cloud):** `hosting_files_upload` with `domain` and `files: [{path, content}]` (paths relative to `public_html`, e.g. `assets/site.css`) writes up to 8 files in one call and returns each file's live `url`; pass `encoding: "base64"` for binary files. One call takes at most 5 MB, all files together. Put all the files in that one call rather than in `multi-execute`. For a single file, `path` and `content` also work. It adds or replaces only those files and leaves the rest of the site alone, and keeps an existing file unless `overwrite: true`. It stops at the first file that fails and its error lists what was uploaded, what failed and what was not started: follow `failed.error`. The server does the upload, so there is no upload URL, no `curl` and no archive. For a whole local site use `hostinger up` (step 0); the steps below are for Agency sites, archives, and WordPress plugins and themes.
+
+### Without the local deploy operations (Agency, archives, WordPress plugins and themes on the hosted server; Agency on either server)
+
+These steps upload from your own shell to the website's file server (`srvNNNN-files.hstgr.io`, a different host per server). A sandboxed shell without network access to it cannot run them: on Shared and Cloud use `hostinger up` (step 0), `hosting_files_upload` or a Git deploy (step 4) instead; otherwise, as on Agency, ask the user to allow that host.
 
 1. Get upload credentials: `hosting_files_generate-upload-url` (`username`, `domain`); Agency: `agency-hosting_files_generate-upload-url` (`website_uid`). Both return `url`, `auth_key` and `rest_auth_key`, which authenticate the upload instead of the API token.
 2. Upload each file with TUS, where `DEST` is its path in the website's storage:
@@ -102,7 +116,7 @@ Local files on the hosted server, deployed from an upload (step 2):
 ## 4. Auto-deploy from Git
 
 On both the local and the hosted server, `hosting_deploy` with `git: { repository: "owner/name", branch }` does all of it: it finds the Git installation that can reach the repository and deploys it as the `type` you give. Always pass `type: "static"` or `"nodejs"` unless the site already runs a Node.js app (or you pass Node.js settings such as `appType`): a new site is not detected as Node.js, and a Node.js repository deployed as static would publish its source. Then:
-- **PHP and static sites:** saves the auto-deployment settings, which deploys the branch immediately and again on every push;
+- **PHP and static sites:** saves the auto-deployment settings, which queues a deployment of the branch now and again on every push. It returns `status: queued` at once with `afterGitDeploymentUuid`: poll `hosting_get-deployment` with the domain and that `afterGitDeploymentUuid`, pausing longer each time, until `gitDeployment.state` is `completed` or `failed` (a failed one comes back with `gitDeploymentLogs`). A deployment starts within a minute; if none has started after 3 minutes, tell the user instead of deploying again;
 - **Node.js sites:** starts a build of the branch with the stored build settings; later pushes build the same way. When none are stored, they are detected from the branch's `package.json` and stored for those pushes; pass `appType`, `nodeVersion`, `outputDirectory`, `buildScript`, `entryFile` or `runtime` to override them.
 
 With no active installation it stops and says so: the user connects GitHub or GitLab once in hPanel under Websites → Manage → Advanced → Git; there is no API for that step. Confirm with `hosting_get-deployment`, which returns the stored `gitAutoDeployment`.
