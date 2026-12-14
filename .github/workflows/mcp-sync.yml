@@ -1,7 +1,9 @@
 name: mcp-sync
 
 # Opens (or refreshes) one PR that brings skills/ up to a published
-# @hostinger/mcp release. Every run rebuilds from main, so several releases
+# @hostinger/mcp release, and the CLI read-only list the hook pre-approves
+# (hooks/read-only-commands.json) up to the latest hostinger/api-cli release.
+# Every run rebuilds from main, so several releases
 # between merges collapse into one PR and one bump. The claude-plugins-official
 # marketplace pin still has to be bumped by hand after merging.
 
@@ -61,16 +63,31 @@ jobs:
           V: ${{ steps.version.outputs.version }}
         run: node scripts/sync-skills.mjs "$V"
 
+      - name: Resolve api-cli version
+        id: cli
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          T=$(gh release view --repo hostinger/api-cli --json tagName --jq .tagName)
+          if ! [[ "$T" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then echo "::error::Unresolvable api-cli release '$T'"; exit 1; fi
+          echo "tag=$T" >> "$GITHUB_OUTPUT"
+
+      - name: Sync CLI read-only commands
+        env:
+          T: ${{ steps.cli.outputs.tag }}
+        run: node scripts/sync-cli-commands.mjs "$T"
+
       # No early exit on an empty diff: create-pull-request then closes a stale
       # chore/mcp-sync PR, which is what we want once main has caught up.
       - name: Bump version
         id: bump
         env:
           V: ${{ steps.version.outputs.version }}
+          T: ${{ steps.cli.outputs.tag }}
         run: |
           git add -A
           if git diff --cached --quiet; then
-            echo "Already in sync with @hostinger/mcp $V."
+            echo "Already in sync with @hostinger/mcp $V and api-cli $T."
             exit 0
           fi
           OLD=$(jq -r .version .claude-plugin/plugin.json)
@@ -90,10 +107,10 @@ jobs:
           delete-branch: true
           sign-commits: true
           add-paths: .
-          commit-message: "chore: sync with @hostinger/mcp ${{ steps.version.outputs.version }}"
-          title: "chore: sync with @hostinger/mcp ${{ steps.version.outputs.version }}"
+          commit-message: "chore: sync with @hostinger/mcp ${{ steps.version.outputs.version }} and api-cli ${{ steps.cli.outputs.tag }}"
+          title: "chore: sync with @hostinger/mcp ${{ steps.version.outputs.version }} and api-cli ${{ steps.cli.outputs.tag }}"
           body: |
-            Synced skills with `@hostinger/mcp` ${{ steps.version.outputs.version }}; version bumped to ${{ steps.bump.outputs.new }}.
+            Synced skills with `@hostinger/mcp` ${{ steps.version.outputs.version }} and the pre-approved CLI reads with `hostinger/api-cli` ${{ steps.cli.outputs.tag }}; version bumped to ${{ steps.bump.outputs.new }}.
             After merging, the claude-plugins-official marketplace pin still needs a manual bump.
 
       # Merges as the App once required checks pass; the App is exempt from the

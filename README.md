@@ -80,6 +80,34 @@ work with it too:
 claude mcp add hostinger-api -e HOSTINGER_API_TOKEN=your-token -- npx -y -p @hostinger/mcp hostinger-api-mcp
 ```
 
+## Pre-approved CLI reads
+
+If you use the [Hostinger CLI](https://github.com/hostinger/api-cli) (`hostinger`),
+the plugin's PreToolUse hook lets Claude Code run its read-only commands without
+asking:
+
+- help (`hostinger`, `hostinger help …`, any command ending in `--help` or `-h`)
+- `hostinger version`, `hostinger auth status`, `hostinger config list`
+- `hostinger up --dry-run`
+- every `list`/`get`-style API read, generated from the CLI's manifest into
+  [`hooks/read-only-commands.json`](hooks/read-only-commands.json) by
+  `node scripts/sync-cli-commands.mjs <api-cli tag>`; the daily sync keeps it current
+
+Claude Code still asks before anything that changes something (`hostinger up`,
+every create, update and delete), before reads that return a secret (an API key,
+instance credentials, a sign-in token or link, a domain's transfer code), and
+before any command it can't fully vet: a substitution, an unusual redirect, or a
+chain with anything but `ls`, `pwd`, `which`, `echo`, `printf` and
+`cat`/`head`/`tail`/`wc`/`grep`/`jq` on files in the project. The hook needs
+Node.js; without it you just get the usual prompts.
+
+Your own rules win. To be asked before every Hostinger CLI command anyway, add an
+`ask` rule to your Claude Code settings:
+
+```json
+{ "permissions": { "ask": ["Bash(hostinger *)"] } }
+```
+
 ## Examples
 
 ```
