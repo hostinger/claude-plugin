@@ -87,7 +87,7 @@ the plugin's PreToolUse hook lets Claude Code run its read-only commands without
 asking:
 
 - help (`hostinger`, `hostinger help …`, any command ending in `--help` or `-h`)
-- `hostinger version`, `hostinger auth status`, `hostinger config list`
+- `hostinger version` (and `--version`), `hostinger auth status`, `hostinger config list`
 - `hostinger up --dry-run`
 - every `list`/`get`-style API read, generated from the CLI's manifest into
   [`hooks/read-only-commands.json`](hooks/read-only-commands.json) by
@@ -98,7 +98,8 @@ every create, update and delete), before reads that return a secret (an API key,
 instance credentials, a sign-in token or link, a domain's transfer code), and
 before any command it can't fully vet: a substitution, an unusual redirect, or a
 chain with anything but `ls`, `pwd`, `which`, `echo` and
-`cat`/`head`/`tail`/`wc`/`grep`/`jq` on files inside the project. The sync opens
+`cat`/`head`/`tail`/`wc`/`grep`/`jq` on files inside the project, or
+`sed -n '<N>,<M>p'` on piped output. The sync opens
 a pull request for review, without auto-merging it, whenever it adds a command. The hook needs
 Node.js; without it you just get the usual prompts.
 

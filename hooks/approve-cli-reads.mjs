@@ -192,6 +192,8 @@ function isHostingerRead(args, reads) {
   // point the CLI, and its sign-in token, at another API host.
   if (args.some((a) => a === "--" || a === "--config" || a.startsWith("--config="))) return false;
   if (args.length === 0 || args[0] === "help") return true;
+  // Not a flag the CLI knows: it prints an error and runs nothing.
+  if (args.length === 1 && args[0] === "--version") return true;
   return isHelpRequest(args) || isDryRunUp(args) || isApiRead(args, reads);
 }
 
@@ -214,6 +216,8 @@ function isCompanionRead([name, ...args], where) {
   // be to the command; none of these needs one.
   if (args.some((a) => /[$`]/.test(a))) return false;
   if (PLAIN_COMPANIONS.has(name)) return true;
+  // `sed -n '1,60p'` on its input, to page through help; no other sed script.
+  if (name === "sed") return args.length === 2 && args[0] === "-n" && /^\d+(?:,\d+)?p$/.test(args[1]);
   const options = OPTIONS[name];
   if (!options) return false;
   // jq's `env` and `$ENV` print the environment, HOSTINGER_API_TOKEN included,
