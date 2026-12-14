@@ -97,8 +97,9 @@ Claude Code still asks before anything that changes something (`hostinger up`,
 every create, update and delete), before reads that return a secret (an API key,
 instance credentials, a sign-in token or link, a domain's transfer code), and
 before any command it can't fully vet: a substitution, an unusual redirect, or a
-chain with anything but `ls`, `pwd`, `which`, `echo`, `printf` and
-`cat`/`head`/`tail`/`wc`/`grep`/`jq` on files in the project. The hook needs
+chain with anything but `ls`, `pwd`, `which`, `echo` and
+`cat`/`head`/`tail`/`wc`/`grep`/`jq` on files inside the project. The sync opens
+a pull request for review, without auto-merging it, whenever it adds a command. The hook needs
 Node.js; without it you just get the usual prompts.
 
 Your own rules win. To be asked before every Hostinger CLI command anyway, add an

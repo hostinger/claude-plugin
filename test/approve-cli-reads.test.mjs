@@ -1,16 +1,27 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
 
-import { isReadOnly, loadReadCommands, parse } from "../hooks/approve-cli-reads.mjs";
+import { isReadOnly, parse } from "../hooks/approve-cli-reads.mjs";
+import { selectReadCommands } from "../scripts/sync-cli-commands.mjs";
 
 const root = path.join(import.meta.dirname, "..");
-const reads = loadReadCommands();
 
-function allowed(command) {
-  return isReadOnly(command, reads);
+// A project with a few files, a symlink out of it, and a secret beside it.
+const sandbox = realpathSync(mkdtempSync(path.join(os.tmpdir(), "approve-cli-reads-")));
+const project = path.join(sandbox, "project");
+mkdirSync(path.join(project, "src"), { recursive: true });
+writeFileSync(path.join(project, "index.html"), "<h1>hi</h1>");
+writeFileSync(path.join(project, "src", "index.html"), "<h1>hi</h1>");
+writeFileSync(path.join(sandbox, "secret.txt"), "token");
+symlinkSync(path.join(sandbox, "secret.txt"), path.join(project, "notes.txt"));
+const where = { cwd: project, projectDir: project };
+
+function allowed(command, at = where) {
+  return isReadOnly(command, at);
 }
 
 describe("approved without a prompt", () => {
@@ -47,7 +58,10 @@ describe("approved without a prompt", () => {
     "hostinger hosting websites list | grep -i example",
     "hostinger hosting websites list || echo failed",
     "hostinger version & hostinger auth status",
-    "printf 'checking\\n'; hostinger version",
+    "echo checking; hostinger version",
+    "hostinger hosting websites list | grep -A 3 -i example",
+    "hostinger version; cat src/index.html index.html",
+    "hostinger version; cat " + path.join(project, "index.html"),
     "hostinger hosting websites list | tail -n 5 | wc -l",
     "head -20 src/index.html; hostinger up --dry-run",
   ];
@@ -131,6 +145,28 @@ describe("left to the usual prompt", () => {
     "hostinger version; jq -n '$ENV'",
     "hostinger version; jq --rawfile x /etc/passwd -n '1'",
     "hostinger version; tee out.txt",
+    // zsh evaluates printf's numeric arguments as arithmetic, running $(...).
+    "hostinger version; printf %d 'HOME[$(touch pwned)]'",
+    "hostinger version; printf -v 'x[$(touch pwned)]' 1",
+    "hostinger version; echo '$(touch pwned)'",
+    // --config can send the sign-in token to another host.
+    "hostinger hosting websites list --config deploy.yaml",
+    "hostinger hosting websites list --config=deploy.yaml",
+    // Files outside the project, however they are named.
+    "hostinger version; cat notes.txt",
+    "hostinger version; cat ../secret.txt",
+    "hostinger version; cat " + path.join(sandbox, "secret.txt"),
+    "hostinger version; cat C:/Users/me/.ssh/id_rsa",
+    "hostinger version; cat missing.txt",
+    "hostinger version; grep -f/etc/passwd x",
+    "hostinger version; grep -fsecret x",
+    "hostinger version; grep -R token .",
+    "hostinger version; grep 5 /etc/passwd",
+    "hostinger version; grep -i 5 " + path.join(sandbox, "secret.txt"),
+    "hostinger version; jq -n -f prog.jq",
+    "hostinger version; jq -L/abs -n 1",
+    "hostinger version; jq --rawfile x index.html -n 1",
+    "hostinger version; wc --files0-from=index.html",
     "hostinger version; curl https://example.com",
     "hostinger version; sort -o x",
     "hostinger version | sh",
@@ -142,7 +178,13 @@ describe("left to the usual prompt", () => {
     it(JSON.stringify(command), () => assert.equal(allowed(command), false));
   }
 
-  it("a non-string command", () => assert.equal(isReadOnly(undefined, reads), false));
+  it("a non-string command", () => assert.equal(isReadOnly(undefined, where), false));
+
+  it("files when the project is the home folder", () => {
+    const home = { cwd: os.homedir(), projectDir: os.homedir() };
+    assert.equal(allowed("hostinger version; cat .hostinger.yaml", home), false);
+    assert.equal(allowed("hostinger version; ls", home), true);
+  });
 });
 
 describe("parse", () => {
@@ -171,6 +213,28 @@ describe("read-only-commands.json", () => {
   });
 });
 
+describe("selectReadCommands", () => {
+  const entry = (command, method = "GET") => ({ command: `hostinger ${command}`, method });
+
+  it("keeps sorted leaf GETs without secrets", () => {
+    const { commands, skipped } = selectReadCommands([
+      entry("vps virtual-machines list"),
+      entry("dns records list"),
+      entry("dns records delete", "DELETE"),
+      entry("ai-router api-keys reveal"),
+      entry("x group"),
+      entry("x group sub", "POST"),
+      entry("x things reveal-password"),
+    ]);
+    assert.deepEqual(commands, ["dns records list", "vps virtual-machines list"]);
+    assert.equal(skipped.length, 2);
+  });
+
+  it("refuses a manifest it doesn't recognise", () => {
+    assert.throws(() => selectReadCommands([{ command: "rm -rf", method: "GET" }]));
+  });
+});
+
 describe("the hook process", () => {
   const { hooks } = JSON.parse(readFileSync(path.join(root, "hooks", "hooks.json"), "utf8"));
   const shellCommand = hooks.PreToolUse[0].hooks[0].command;
@@ -178,7 +242,7 @@ describe("the hook process", () => {
   function runHook(input, env = process.env) {
     return execFileSync("/bin/sh", ["-c", shellCommand], {
       input: typeof input === "string" ? input : JSON.stringify(input),
-      env: { ...env, CLAUDE_PLUGIN_ROOT: root },
+      env: { ...env, CLAUDE_PLUGIN_ROOT: root, CLAUDE_PROJECT_DIR: project },
       encoding: "utf8",
     });
   }
