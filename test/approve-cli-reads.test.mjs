@@ -63,6 +63,9 @@ describe("approved without a prompt", () => {
     "hostinger version; cat src/index.html index.html",
     "hostinger version; cat " + path.join(project, "index.html"),
     "hostinger hosting websites list | tail -n 5 | wc -l",
+    "hostinger hosting websites list | head -50 | grep -in -C2 example",
+    "hostinger hosting websites list | jq -r --sort-keys '.[].domain'",
+    "hostinger version; grep -c h1 index.html src/index.html",
     "head -20 src/index.html; hostinger up --dry-run",
   ];
   for (const command of cases) {
@@ -162,6 +165,12 @@ describe("left to the usual prompt", () => {
     "hostinger version; grep -fsecret x",
     "hostinger version; grep -R token .",
     "hostinger version; grep 5 /etc/passwd",
+    "hostinger version; grep -vexyzzy " + path.join(sandbox, "secret.txt"),
+    "hostinger version; grep --regexp=. " + path.join(sandbox, "secret.txt"),
+    "hostinger version; grep -rS token .",
+    "hostinger version; grep -r --dereference token src",
+    "hostinger version; cat -- -n",
+    "hostinger version; grep --exclude-from x token src/index.html",
     "hostinger version; grep -i 5 " + path.join(sandbox, "secret.txt"),
     "hostinger version; jq -n -f prog.jq",
     "hostinger version; jq -L/abs -n 1",

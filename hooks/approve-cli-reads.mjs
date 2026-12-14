@@ -37,15 +37,32 @@ const SAFE_REDIRECT = /^(?:[12]?>\/dev\/null|&>\/dev\/null|2>&1)(?=[ \t;&|\n]|$)
 // Commands allowed beside a Hostinger read. Not printf: zsh evaluates its
 // numeric arguments as arithmetic, which runs `$(...)` in a subscript.
 const PLAIN_COMPANIONS = new Set(["ls", "pwd", "which", "echo"]);
-const FILE_COMPANIONS = new Set(["cat", "head", "tail", "wc", "grep", "jq"]);
 
-// Short options that read a file named in the option itself or follow
-// symlinks out of the project: grep -f/-R, jq -f/-L.
-const FILE_OPTIONS = { grep: /^-[A-Za-z0-9]*[fR]/, jq: /^-[A-Za-z0-9]*[fL]/ };
-const FILE_LONG_OPTIONS = /^--(?:file|from-file|library-path|dereference-recursive|files0-from|rawfile|slurpfile)\b/;
-
-// Options whose value is the next word, a count.
-const NUMBER_OPTIONS = { head: /^-[nc]$/, tail: /^-[nc]$/, grep: /^-[ABCm]$/ };
+// The options each file command may take. Anything else, a long option, a
+// file-reading or recursive option or `--`, gets no decision.
+const OPTIONS = {
+  cat: { short: /^-[nbsuv]+$/ },
+  head: { short: /^-(?:[qv]+|[nc]\d*|\d+)$/, count: /^-[nc]$/ },
+  tail: { short: /^-(?:[qvfF]+|[nc]\d*|\d+)$/, count: /^-[nc]$/ },
+  wc: { short: /^-[lwcm]+$/ },
+  grep: { short: /^-(?:[ivnclLowxhHsqEF]+|[ABCm]\d*)$/, count: /^-[ABCm]$/ },
+  jq: {
+    short: /^-[rcnsejaSCM]+$/,
+    long: new Set([
+      "--raw-output",
+      "--compact-output",
+      "--null-input",
+      "--slurp",
+      "--sort-keys",
+      "--tab",
+      "--exit-status",
+      "--join-output",
+      "--ascii-output",
+      "--monochrome-output",
+      "--color-output",
+    ]),
+  },
+};
 
 let defaultReads;
 function readCommands() {
@@ -197,23 +214,18 @@ function isCompanionRead([name, ...args], where) {
   // be to the command; none of these needs one.
   if (args.some((a) => /[$`]/.test(a))) return false;
   if (PLAIN_COMPANIONS.has(name)) return true;
-  if (!FILE_COMPANIONS.has(name)) return false;
+  const options = OPTIONS[name];
+  if (!options) return false;
   // jq's `env` and `$ENV` print the environment, HOSTINGER_API_TOKEN included,
   // and `import`/`include` load files by path.
   if (name === "jq" && args.some((a) => /\benv\b|\bimport\b|\binclude\b/.test(a))) return false;
   // grep's pattern and jq's filter come first; every other word is read as a
-  // file unless it is the number a count option takes (`head -n 5`).
+  // file, except the number a count option takes (`head -n 5`).
   let program = name === "grep" || name === "jq";
   return args.every((a, index) => {
     if (a === "-") return true;
-    if (a.startsWith("--")) {
-      if (FILE_LONG_OPTIONS.test(a)) return false;
-      const eq = a.indexOf("=");
-      return eq === -1 || inProject(a.slice(eq + 1), where);
-    }
-    // Short options carry no glued value with a path in it (`-f/etc/x`).
-    if (a.startsWith("-")) return /^-[A-Za-z0-9]+$/.test(a) && !FILE_OPTIONS[name]?.test(a);
-    if (/^\d+$/.test(a) && NUMBER_OPTIONS[name]?.test(args[index - 1] ?? "")) return true;
+    if (a.startsWith("-")) return options.short.test(a) || (options.long?.has(a) ?? false);
+    if (/^\d+$/.test(a) && options.count?.test(args[index - 1] ?? "")) return true;
     if (program) {
       program = false;
       return true;
