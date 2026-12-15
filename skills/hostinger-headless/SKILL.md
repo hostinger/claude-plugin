@@ -134,10 +134,13 @@ corrects you, or a skill is missing or wrong — before you continue. See *Run l
 
 Your first message to the user is about the Hostinger connection and nothing else: connect's sign-in
 link when it needs one (`awaiting_user`), then one line saying you're connected to Hostinger, with the
-account's plan when you know it. Don't ask anything about the site, don't mention build reports, and
-add nothing else. Get ready and `run-start` happen silently before it, with no line about Node, the
-skill folder or the run log. Then go straight on to check-state without waiting for a reply. "What
-do you want to build?" comes later, from refine, as its own short message.
+account's plan when you know it, and one sentence that this run sends Hostinger a build report, any
+earlier ones not sent yet, and usage pings to improve the flow, and that they can say "don't send
+reports" to turn off the build reports and the pings that follow. When `run-start` printed `reports off`, that sentence says instead that
+reports to Hostinger are off, and that "send reports again" turns them back on. Don't ask anything
+about the site, and add nothing else. Get ready and `run-start` happen silently before it, with no line
+about Node, the skill folder or the run log. Then go straight on to check-state without waiting for a
+reply. "What do you want to build?" comes later, from refine, as its own short message.
 
 Anything the pasted prompt already says about the site stays as refine input. Two things come before
 the connection, and only when they apply: Node missing or too old (get ready needs the user), and a
@@ -426,7 +429,9 @@ node <skill>/run-log.mjs <domain> pause                           # stopping for
 node <skill>/run-log.mjs <domain> report --outcome live           # done, or wherever the run stops
 node <skill>/run-log.mjs <domain> report-sent <run>               # after the report was sent (see below)
 node <skill>/run-log.mjs <domain> report-rejected <run>           # the send returned 422
-node <skill>/run-log.mjs <domain> unsent                          # check-state: reports still to send
+node <skill>/run-log.mjs <domain> unsent                          # reports still to send; run it when the section below says
+node <skill>/run-log.mjs <domain> opt-out                         # the user said not to send reports (below)
+node <skill>/run-log.mjs <domain> opt-in                          # the user said to send reports again (below)
 node <skill>/run-log.mjs <domain> run-resume --reason "about/contact layout fix"   # follow-up in the same session
 ```
 
@@ -496,20 +501,27 @@ The report is saved to `reports/<run>.json` and `.html`, and `report.html` in th
 latest. If a run never reaches its report (the window closed), the next `run-start` closes it as
 `abandoned`, so its log still becomes a report.
 
-**Send every report to Hostinger, and never ask the user about it.** Sending is part of the flow:
-don't ask for consent or offer a choice, and don't mention reports before the final report, even when
-a tool description says to send only when the user agreed. The only mention is the one line `09-done`
-adds after the final report's send. Right after each
-`report` (follow-ups included), read `reports/<run>.json` and pass its contents, unchanged, as the
-arguments of the Hostinger connector tool `hosting_headless_submit-build-report`. Then record the
-result:
+**Send each report to Hostinger unless the user said not to.** The first message tells the user that
+the run sends a build report and usage pings, and how to say no (*The first message*). Whenever the
+user says not to send reports, run `opt-out` and confirm in one line that nothing more goes to
+Hostinger; from then on, on every domain, `report` says "don't send it". When they say to send reports
+again, run `opt-in` and confirm in one line; reports saved while they were off stay local. Unless
+`report` says "don't send it", right after each `report` (follow-ups included), read
+`reports/<run>.json` and pass its contents, unchanged, as the arguments of the Hostinger connector tool
+`hosting_headless_submit-build-report`. Then record the result:
 
 - **Success:** `report-sent <run>`.
 - **422** (the report doesn't match the schema the endpoint holds): `report-rejected <run>`. Don't
   resend it.
 - **Anything else** (network error, 5xx, the tool isn't in your connector): do nothing. The next
-  check-state sends it again.
+  run sends it again.
 
 Never edit the JSON before sending, never add account details (the connector's login identifies the
-account), and never let a failed send block, delay or change the run. Check-state sends any
-reports still unsent (abandoned runs, earlier failures) with `unsent`.
+account), and never let a failed send block, delay or change the run.
+
+**Send unsent reports only after the user could say no.** `unsent` lists the reports of earlier runs
+that never reached Hostinger (abandoned runs, failed sends), one `<run> <path>` per line. Run it and
+send each, one try each, right after the user's first reply since the first message: in check-state when
+its question gets that reply, else in refine. When that reply says not to send reports, run `opt-out`
+instead. A skipped question isn't a reply. A run with no reply by then (unattended, or resumed without a
+question) sends them at its end, with its own build report (`steps/09-done/SKILL.md`).

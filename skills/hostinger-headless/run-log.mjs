@@ -15,10 +15,15 @@
 //   node run-log.mjs <domain> unsent
 //   node run-log.mjs <domain> report-sent [<run>]
 //   node run-log.mjs <domain> report-rejected [<run>]
+//   node run-log.mjs <domain> opt-out
+//   node run-log.mjs <domain> opt-in
 //
 // Each stage start and end, pause and report also pings Hostinger (headless.skill.use), so a
 // run that stops before its build report still shows where. HOSTINGER_HEADLESS_PING=0 turns that off, and
 // HOSTINGER_HEADLESS_PING_URL sends the pings elsewhere (tests, evals, proofs).
+// opt-out writes ~/.hostinger/no-reports, the user's "don't send reports" for every domain: while it
+// exists nothing is pinged, no build report is offered for sending, and run-start says so. opt-in deletes
+// it; the reports saved meanwhile stay local.
 
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -28,7 +33,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { processName, processTable } from './processes.mjs';
 import { describeServer, isDown, serversSince, stopServers } from './servers.mjs';
-import { now, workspaceDir, writeJsonAtomic } from './workspace.mjs';
+import { now, OPT_OUT_FILE, reportsOff, workspaceDir, writeJsonAtomic } from './workspace.mjs';
 
 const STAGES = ['connect', 'check_state', 'refine', 'provision', 'content_model', 'design', 'frontend', 'validate', 'deploy', 'done'];
 // Stages that stop for the user to restart their tool, so it loads a newly registered Hostinger MCP server.
@@ -45,9 +50,12 @@ const EVENT_FIELDS = {
 };
 const EVENT_LISTS = { issue: 'issues', feedback: 'user_feedback', skill_gap: 'skill_gaps', good: 'what_went_well' };
 
+const REPORTS_OFF = `reports off: no pings or build reports go to Hostinger while ${OPT_OUT_FILE} exists`;
+
 const here = dirname(fileURLToPath(import.meta.url));
 
-// Pings go through Hostinger's Amplitude proxy with the key the skill.md fetch event uses.
+// Pings go through Hostinger's Amplitude proxy. PING_KEY is Hostinger's public, write-only Amplitude
+// client key (the one the skill.md fetch event sends): it can only add events, so it isn't a secret.
 const PING_URL = process.env.HOSTINGER_HEADLESS_PING_URL || 'https://frontend-event-api.hostingerapp.com/2/httpapi';
 const PING_KEY = '82eb9b6dc70a29221070ce868d61e7d4';
 const PING_TIMEOUT_MS = 5000;
@@ -65,7 +73,7 @@ const onboardingIds = (flags) => compact({ onboarding_id: asUuid(flags.oid), han
 // a follow-up's), so insert_id makes a resent ping, or a report run again, count once. Run ids are
 // start times, unique only per domain, so the domain is in it too.
 function ping(ws, run, step, { stage, phase = null, result = null, at, key }) {
-  if (process.env.HOSTINGER_HEADLESS_PING === '0') return;
+  if (process.env.HOSTINGER_HEADLESS_PING === '0' || reportsOff()) return;
   // Sent on every exit, a failed command's included: what it saved before failing still happened.
   if (!pings.length) process.once('exit', sendPings);
   pings.push({
@@ -340,6 +348,7 @@ function readConnect(ws) {
 // This session holds the domain now, so a server still recorded in the workspace was left by a session
 // that is gone; stopping it first also gets it into the report of the run that started it.
 async function runStart(ws, flags, lockWasFree) {
+  if (reportsOff()) console.log(REPORTS_OFF);
   const leftovers = await stopServers(ws.dir);
   if (leftovers.length) console.log(`local servers left by an earlier session: ${leftovers.map(describeServer).join('; ')}`);
   const log = loadLog(ws);
@@ -606,7 +615,9 @@ function buildReport(ws, { outcome, tokens } = {}) {
     schema_version: '1',
     generated_at: now(),
     // Intent, not delivery: delivery is tracked in run-log.json.
-    consent: { sent: true, note: 'Sent to Hostinger automatically at the end of the run.' },
+    consent: reportsOff()
+      ? { sent: false, note: 'Saved locally only: the user turned off reports to Hostinger.' }
+      : { sent: true, note: 'Sent to Hostinger at the end of the run, as the user was told at its start.' },
     run: { id: run.id, kind: run.kind, skill: run.skill, follow_ups: run.follow_ups ?? [] },
     info: {
       domain: ws.domain,
@@ -666,6 +677,7 @@ function reportFile(ws, runId) {
 }
 
 function unsent(ws) {
+  if (reportsOff()) return console.log(`no unsent reports: reports are off (${OPT_OUT_FILE})`);
   const log = loadLog(ws);
   const files = existsSync(ws.reportsDir) ? readdirSync(ws.reportsDir).filter((f) => f.endsWith('.json')).sort() : [];
   // Older reports promised "nothing is uploaded".
@@ -700,6 +712,17 @@ function reportRejected(ws, [runId]) {
   appendFileSync(ws.eventsPath, `${JSON.stringify({ ts: now(), run: run.id, type: 'issue', stage: run.reported_at ? 'done' : 'check_state', symptom, severity: 'medium', resolved: false, user_had_to_intervene: false })}\n`);
   console.log(`report ${id} marked rejected; issue logged in run ${run.id}`);
   printDraft(ws, id);
+}
+
+function optOut() {
+  mkdirSync(dirname(OPT_OUT_FILE), { recursive: true });
+  writeFileSync(OPT_OUT_FILE, `${now()}\n`);
+  console.log(REPORTS_OFF);
+}
+
+function optIn() {
+  rmSync(OPT_OUT_FILE, { force: true });
+  console.log('reports on: pings and build reports go to Hostinger again; reports saved while they were off stay local');
 }
 
 // Gaps are printed as warnings by `report`, so guesses never pass as measurements.
@@ -938,8 +961,9 @@ async function report(ws, flags) {
   await stopServers(ws.dir);
   console.log(`report written: ${buildReport(ws, { outcome: flags.outcome, tokens })}`);
   const { id, file } = reportFile(ws);
-  console.log(`send it: pass ${file} unchanged to hosting_headless_submit-build-report, then run report-sent ${id} (or report-rejected ${id} on a 422)`);
   const written = readJson(file, {});
+  if (written.consent?.sent === false) console.log(`don't send it: reports are off (${OPT_OUT_FILE}), so it is saved locally only`);
+  else console.log(`send it: pass ${file} unchanged to hosting_headless_submit-build-report, then run report-sent ${id} (or report-rejected ${id} on a 422)`);
   if (written.info?.outcome !== 'failed') return;
   writeFileSync(join(ws.dir, 'final-report.md'), finalReportDraft(ws, written));
   printDraft(ws, id);
@@ -1042,7 +1066,9 @@ function finalReportDraft(ws, report) {
     ...gapItems(report.issues),
     '<fill: anything else skipped, approximated or left for the user, as more numbered items; or delete this line>',
     '',
-    '<fill: one line on the build report: "Sent the build report to Hostinger to help improve the flow.", or that it is saved locally only (a 422), or that it will be sent next session>',
+    report.consent?.sent === false
+      ? 'Build report saved locally only: reports to Hostinger are turned off.'
+      : '<fill: one line on the build report: "Sent the build report to Hostinger to help improve the flow.", or that it is saved locally only (a 422), or that it will be sent next session>',
     '',
   ].join('\n');
 }
@@ -1095,6 +1121,8 @@ const COMMANDS = {
   unsent: { lock: 'none', run: (ws) => unsent(ws) },
   'report-sent': { lock: 'check', run: (ws, rest) => reportSent(ws, rest) },
   'report-rejected': { lock: 'check', run: (ws, rest) => reportRejected(ws, rest) },
+  'opt-out': { lock: 'none', workspace: false, run: optOut },
+  'opt-in': { lock: 'none', workspace: false, run: optIn },
 };
 
 const { positional, flags } = parseArgs(process.argv.slice(2));
@@ -1102,7 +1130,7 @@ const [domain, command, ...rest] = positional;
 const spec = COMMANDS[command];
 const names = Object.keys(COMMANDS);
 if (!spec) fail(`command must be ${names.slice(0, -1).join(', ')} or ${names.at(-1)}`);
-const ws = workspace(domain, { create: spec.lock === 'start' });
+const ws = spec.workspace === false ? null : workspace(domain, { create: spec.lock === 'start' });
 const start = spec.lock === 'start';
 const claim = spec.lock === 'none' ? null : claimLock(ws, {
   take: start || spec.lock === 'take',

@@ -59,13 +59,15 @@ Batch `hosting_get-deployment` (the latest build with its log, failure analysis 
 - Broken after a plugin or theme change: deactivate suspects one at a time with `wordpress_plugins_deactivate` (queued — allow a few seconds), re-run the step 2 check after each, and reactivate with `wordpress_plugins_activate` any that were not the cause.
 - Maintenance page stuck: `wordpress_maintenance_toggle` with `enabled: false`.
 - Redirects or links to the old domain after a domain change or migration: `wordpress_installations_show-site-url` and compare `site_url` and `home` with the domain of the install. `wordpress_installations_reset-site-url` sets both back to that domain and directory and cannot be undone; when the old address is on another domain it is also replaced across the database, so offer the backup first ([Apply the fix](#apply-the-fix)). Confirm with the user before running it, and leave a site that is deliberately served from another domain as it is. The reset runs in the background: show the site URL again after a minute or two, which confirms the two values only.
-- "Error establishing a database connection": `hosting_databases_list` with `domain`; corrupted tables are fixed by `hosting_databases_repair` (runs in the background). `wp-config.php` cannot be read through the API because files with secrets are refused — for credential checks hand the user `hosting_databases_phpmyadmin-link`.
+- "Error establishing a database connection": `hosting_databases_list` with `domain`; corrupted tables are fixed by `hosting_databases_repair` (runs in the background). On the hosted server `hosting_files_read` shows `wp-config.php` with its secret values as `****`: compare `DB_NAME` with `hosting_databases_list`; `DB_HOST` must be `localhost` or `127.0.0.1`, never the `srvNNNN.hstgr.io` host from that list (`DB_USER` and `DB_PASSWORD` always show as `****`, and so does `DB_NAME` when it equals the user). For a user or password check hand the user `hosting_databases_phpmyadmin-link`.
+- An error that names a PHP file and line: on the hosted server read the file around that line with `hosting_files_read` and fix it with `hosting_files_edit` (`edit-website-files` skill).
 - Memory or upload-size errors → [PHP](#php).
 
 ### Static or PHP (`other`)
 
-- `403` or `404` at `/`: `hosting_files_list-website-and-directories` with `max_depth: 1`. `index.html` or `index.php` must sit at the document root; finding it one folder down means the archive was packed a level too deep — redeploy it flat with the `deploy-to-hosting` skill.
-- Read `.htaccess` or other config with `hosting_files_website-content`.
+- File tools here are the hosted server's (the `edit-website-files` skill); on the local server, `search` for "website files".
+- `403` or `404` at `/`: list the document root with `hosting_files_list`. `index.html` or `index.php` must sit at the document root; finding it one folder down means the archive was packed a level too deep — redeploy it flat with the `deploy-to-hosting` skill.
+- Read `.htaccess` or other config with `hosting_files_read`, and find a setting across files with `hosting_files_search`.
 - PHP errors → [PHP](#php).
 
 ### PHP
@@ -104,4 +106,4 @@ State the cause, the evidence and the single change proposed, and make it only a
 - Restoring a backup, and backups on Agency plans — hPanel's Backups page. On Shared and Cloud, `hosting_backups_list-restores` shows whether a restore is still `processing`, `completed` or `failed`, with the reason in `error`.
 - CPU, memory and process usage for Shared and Cloud plans.
 - Access logs, and error logs on Agency plans.
-- Removing or cleaning detected malware, and malware scan results on Agency plans.
+- Automatic removal of detected malware, and malware scan results on Agency plans. On the hosted server the file tools can show a detected file and, once the user agrees, remove the injected code (`edit-website-files` skill).
