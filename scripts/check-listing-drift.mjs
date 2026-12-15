@@ -128,25 +128,34 @@ async function readState() {
     throw err;
   }
 
+  // Version and bump-PR details only enrich the issue: a failure to read them
+  // is printed in it rather than stopping the run.
+  const orReason = (p) => p.catch((err) => ({ error: err.message }));
   const [listedVersion, mainVersion, bumpPr] = await Promise.all([
-    version(listedSha),
-    version("main"),
-    readBumpPr(),
+    orReason(version(listedSha)),
+    orReason(version("main")),
+    orReason(readBumpPr()),
   ]);
   // Compare lists commits oldest first.
   const oldest = compare.commits[0];
-  const oldestAgeDays = oldest ? days(Date.now() - Date.parse(oldest.commit.committer.date)) : 0;
+  const oldestAgeMs = oldest ? Date.now() - Date.parse(oldest.commit.committer.date) : 0;
+  // A listed commit that main doesn't contain (diverged or behind) dates the lag
+  // from the merge base, so it alarms on its own.
+  const offMain = compare.behind_by > 0;
   return {
     listedSha,
     listedVersion,
     mainVersion,
     aheadBy: compare.ahead_by,
+    offMain,
     oldest,
-    oldestAgeDays,
+    oldestAgeDays: days(oldestAgeMs),
     bumpPr,
-    lagging: oldestAgeDays > LIMIT_DAYS,
+    lagging: offMain || oldestAgeMs > LIMIT_DAYS * DAY_MS,
   };
 }
+
+const showVersion = (v) => (typeof v === "string" ? `v${v}` : `version unknown: ${v.error}`);
 
 function runLink() {
   const { GITHUB_SERVER_URL, GITHUB_RUN_ID } = process.env;
@@ -164,22 +173,46 @@ The check reads \`source.sha\` of the \`${PLUGIN}\` entry in [${MARKETPLACE_REPO
   };
 }
 
+function bumpPrAdvice(pr) {
+  if (!pr) {
+    return {
+      line: `No bump PR is open from \`${BUMP_BRANCH}\`. Anthropic's nightly bump workflow should open one; if none appears within a day, ask them why.`,
+      ask: `bump the \`${PLUGIN}\` entry`,
+    };
+  }
+  if (pr.error) {
+    return { line: `Couldn't read the bump PR: ${pr.error}`, ask: `bump the \`${PLUGIN}\` entry` };
+  }
+  const ref = `${MARKETPLACE_REPO}#${pr.number}`;
+  const open = `Bump PR ${ref} has been open ${pr.ageDays} days`;
+  const stuck = "The bump workflow proposes no newer commit while it's open.";
+  if (!pr.checks) {
+    return {
+      line: `${open} with **no status checks attached**, so it can't merge. ${stuck}`,
+      ask: `dispatch the checks on ${ref} and merge it, or close it so the bot opens a fresh one`,
+    };
+  }
+  if (pr.checks === "SUCCESS") {
+    return { line: `${open} with passing checks, waiting on Anthropic to merge it.`, ask: `merge ${ref}` };
+  }
+  return {
+    line: `${open} with checks ${pr.checks.toLowerCase()}. ${stuck}`,
+    ask: `fix or close ${ref} so the bot opens a fresh one`,
+  };
+}
+
 function laggingIssue(s) {
-  const pr = s.bumpPr;
-  const prLine = !pr
-    ? `No bump PR is open from \`${BUMP_BRANCH}\`. Anthropic's nightly bump workflow should open one; if none appears within a day, ask them why.`
-    : `Bump PR ${MARKETPLACE_REPO}#${pr.number} has been open ${pr.ageDays} days${
-        pr.checks
-          ? ` with checks ${pr.checks.toLowerCase()}, waiting on Anthropic to merge it.`
-          : " with **no status checks attached**, so it can't merge."
-      } The bump workflow proposes no newer commit while it's open.`;
+  const { line, ask } = bumpPrAdvice(s.bumpPr);
+  const gap = s.offMain
+    ? `That commit **isn't on \`main\`**, so the listing doesn't install anything we shipped from there.`
+    : `The oldest change not listed is ${commitLink(s.oldest.sha)} "${s.oldest.commit.message.split("\n")[0]}", ${s.oldestAgeDays} days old (limit: ${LIMIT_DAYS}).`;
   return {
     title: "Claude Code marketplace listing lags behind main",
-    body: `The official Claude Code marketplace installs ${commitLink(s.listedSha)} (v${s.listedVersion}). \`main\` is at v${s.mainVersion}, ${s.aheadBy} commits ahead. The oldest change not listed is ${commitLink(s.oldest.sha)} "${s.oldest.commit.message.split("\n")[0]}", ${s.oldestAgeDays} days old (limit: ${LIMIT_DAYS}).
+    body: `The official Claude Code marketplace installs ${commitLink(s.listedSha)} (${showVersion(s.listedVersion)}). \`main\` is at ${showVersion(s.mainVersion)}, ${s.aheadBy} commits ahead. ${gap}
 
-${prLine}
+${line}
 
-**What to do:** ask the Anthropic partner contact to ${pr ? `merge ${MARKETPLACE_REPO}#${pr.number}${pr.checks ? "" : " (after dispatching its checks) or close it so the bot opens a fresh one"}` : "bump the `hostinger` entry"}. Users who need the latest version meanwhile can install from this repo: \`/plugin marketplace add ${REPO}\`.${FOOTER}`,
+**What to do:** ask the Anthropic partner contact to ${ask}. Users who need the latest version meanwhile can install from this repo: \`/plugin marketplace add ${REPO}\`.${FOOTER}`,
   };
 }
 
@@ -188,6 +221,7 @@ async function openIssue() {
   return issues.find((i) => !i.pull_request) ?? null;
 }
 
+// Created explicitly so the label gets a colour and description that say what it's for.
 async function ensureLabel() {
   try {
     await gh(`/repos/${REPO}/labels/${LABEL}`);
@@ -207,7 +241,7 @@ async function main() {
 
   if (!state.unreadable) {
     console.log(
-      `Listed ${short(state.listedSha)} (v${state.listedVersion}), main v${state.mainVersion}, ${state.aheadBy} commits behind, oldest ${state.oldestAgeDays} days (limit ${LIMIT_DAYS}).`,
+      `Listed ${short(state.listedSha)} (${showVersion(state.listedVersion)}), main ${showVersion(state.mainVersion)}, ${state.aheadBy} commits behind${state.offMain ? ", not on main" : ""}, oldest ${state.oldestAgeDays} days (limit ${LIMIT_DAYS}).`,
     );
   }
 
@@ -231,7 +265,7 @@ async function main() {
     await gh(`/repos/${REPO}/issues/${existing.number}/comments`, {
       method: "POST",
       body: {
-        body: `The marketplace listing is back within ${LIMIT_DAYS} days of main: it installs ${commitLink(state.listedSha)} (v${state.listedVersion}). Closing.${runLink()}`,
+        body: `The marketplace listing is back within ${LIMIT_DAYS} days of main: it installs ${commitLink(state.listedSha)} (${showVersion(state.listedVersion)}). Closing.${runLink()}`,
       },
     });
     await gh(`/repos/${REPO}/issues/${existing.number}`, { method: "PATCH", body: { state: "closed", state_reason: "completed" } });
