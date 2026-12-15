@@ -73,12 +73,9 @@ Sign in through your browser once: run `/mcp`, pick **hostinger** and choose
 
 The hosted server signs in with OAuth only, so `HOSTINGER_API_TOKEN` has no effect
 on it. To use an API token from [hPanel](https://hpanel.hostinger.com/api) instead
-(CI, scripts), add the local server from npm. It has the same tools, so the skills
-work with it too:
-
-```bash
-claude mcp add hostinger-api -e HOSTINGER_API_TOKEN=your-token -- npx -y -p @hostinger/mcp hostinger-api-mcp
-```
+(CI, scripts), add the local server from npm as its
+[CI and API token guide](https://github.com/hostinger/mcp#ci-and-api-token) shows.
+It has the same tools, so the skills work with it too.
 
 ## Examples
 
