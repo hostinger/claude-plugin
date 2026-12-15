@@ -48,7 +48,7 @@ and before a purchase.
 The agent picks the right one from your request; you can also name a skill. The
 skills come from [hostinger/mcp](https://github.com/hostinger/mcp)
 and are synced into `skills/` with `node scripts/sync-skills.mjs` — change them
-upstream, not here.
+upstream, not here. The sync pins `@hostinger/mcp` to the release the skills came from.
 
 ## Installation
 
@@ -73,12 +73,9 @@ Sign in through your browser once: run `/mcp`, pick **hostinger** and choose
 
 The hosted server signs in with OAuth only, so `HOSTINGER_API_TOKEN` has no effect
 on it. To use an API token from [hPanel](https://hpanel.hostinger.com/api) instead
-(CI, scripts), add the local server from npm. It has the same tools, so the skills
-work with it too:
-
-```bash
-claude mcp add hostinger-api -e HOSTINGER_API_TOKEN=your-token -- npx -y -p @hostinger/mcp hostinger-api-mcp
-```
+(CI, scripts), add the local server from npm as its
+[CI and API token guide](https://github.com/hostinger/mcp#ci-and-api-token) shows.
+It has the same tools, so the skills work with it too.
 
 ## Pre-approved CLI reads
 
@@ -144,6 +141,37 @@ destructive steps that overwrite a site's contents.
 > **Deployment requires an agent with shell access**, since the upload step runs
 > `curl`. Everything else — domains, DNS, VPS, WordPress management, email —
 > works anywhere the plugin is available.
+
+## Usage data
+
+The `hostinger-headless` skill sends Hostinger data about its own runs, to improve the
+flow. The other skills don't.
+
+- **Usage pings**, when a stage of the build starts, pauses or ends: the stage and its
+  result, the site's domain, your coding tool and model, the operating system and Node.js
+  version, and a random ID (or the ID of the Hostinger onboarding the run came from).
+  They go to `frontend-event-api.hostingerapp.com`.
+- **A build report**, at the end of the run: the domain and site addresses, the setup
+  used, how long each stage took, what went wrong or well, your feedback paraphrased by
+  the agent, and token usage when your tool reports it. It is sent through the Hostinger
+  connector, so it is linked to your account. A copy stays in
+  `~/.hostinger/<domain>/reports/`.
+
+The agent tells you this in its first message. A few pings are sent before that message.
+
+**To turn both off**, tell the agent "don't send reports". To turn them off before the
+first run, so that not even the first pings are sent, create this file:
+
+```bash
+mkdir -p ~/.hostinger && touch ~/.hostinger/no-reports
+```
+
+It applies to every site. Say "send reports again", or delete the file, to turn them back
+on.
+
+Separately, the skill tells hPanel which coding tool is connected and when the build is
+done, so your onboarding card updates. This is part of the setup and isn't affected by the
+setting above.
 
 ## Links
 

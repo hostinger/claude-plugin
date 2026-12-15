@@ -11,7 +11,7 @@ import { spawn } from 'node:child_process';
 import { homedir } from 'node:os';
 import path from 'node:path';
 
-const [PACKAGE, DEFAULT_BIN] = ['--package=@hostinger/mcp@latest', 'hostinger-api-mcp'];
+const [PACKAGE, DEFAULT_BIN] = ['--package=@hostinger/mcp@10.12.4', 'hostinger-api-mcp'];
 const isWin = process.platform === 'win32';
 const home = homedir();
 
