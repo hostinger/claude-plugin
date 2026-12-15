@@ -70,11 +70,11 @@ Write it in this order:
      the owner the **login access** in three lines: the sign-in email (`site.json →
      pocketbase.superuser_email`, by default the website owner's email), the full path of the
      credentials file (`~/.hostinger/<domain>/.pocketbase/credentials.json`, which holds
-     `superuser_email` and `superuser_password`), and one command to read it (`cat <that path>`).
-     **Name the file, never paste the password**, and tell them to move both into their password
-     manager, since Hostinger can't show the password again. Say that this is the owner's
-     superuser login, not a member account: members sign up on the site and live in the `users`
-     collection. A lost password is reset by asking the agent to rotate the superuser
+     `superuser_email` and `superuser_password`), and that they open that file themselves to read it.
+     **Name the file, never paste the password or give a command that prints it**, and tell them to
+     move both into their password manager, since Hostinger can't show the password again. Say that
+     this is the owner's superuser login, not a member account: members sign up on the site and live
+     in the `users` collection. A lost password is reset by asking the agent to rotate the superuser
      (`hosting_pocketbase_set-superuser`), which saves a new password to the same file.
    - **hPanel site dashboard:** `https://hpanel.hostinger.com/websites/<domain>` (the headless website
      is installed by now).
@@ -216,17 +216,25 @@ HTML to `report.html` in the workspace:
 # one shell command; one `event good` per thing that went well, if not logged yet
 node <skill>/run-log.mjs <domain> event good '{"text":"<something that went well>"}' && \
 node <skill>/run-log.mjs <domain> stage-end done ok && \
+node <skill>/run-log.mjs <domain> unsent && \
 node <skill>/run-log.mjs <domain> report --outcome <live|stopped> [--tokens '<json>']
 ```
 
-Then send it to Hostinger as *Run log and build report* in the top-level `SKILL.md` says (for changes asked
+`unsent` lists earlier runs' build reports that still have to go, usually none: they went out after the
+user's first reply, unless this run had none. Send any it lists first, one try each, the same way as this
+run's; skip this run's own id there.
+
+Then send this run's report to Hostinger as *Run log and build report* in the top-level `SKILL.md` says (for changes asked
 after this report, see *Follow-ups continue the run* there), and tell the user in one line: "Sent the build report to Hostinger to help improve
 the flow." On a 422 say it's saved locally only; on any other failure say it'll be sent next session.
+When `report` says "don't send it", send nothing and say in one line that the build report is saved
+locally only, as the user asked.
 
 **On a failed run** the done stage doesn't run, so leave out `stage-end done ok`:
 
 ```bash
 node <skill>/run-log.mjs <domain> event good '{"text":"<something that went well>"}' && \
+node <skill>/run-log.mjs <domain> unsent && \
 node <skill>/run-log.mjs <domain> report --outcome failed [--tokens '<json>']
 ```
 

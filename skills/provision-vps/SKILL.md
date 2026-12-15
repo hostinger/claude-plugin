@@ -1,6 +1,6 @@
 ---
 name: provision-vps
-description: "Set up a Hostinger VPS (KVM plans) or reinstall an existing one: picks the plan and billing term from the catalog, the location and the Linux template, buys only after the user explicitly agrees to the plan, price, renewal price and location, sets up a server waiting for setup, polls until it is running, adds the user's SSH key, applies a firewall and hands over a reachable root@ip. Triggers: create a new VPS, buy a server on Hostinger, which VPS plan should I get, set up a VPS with Ubuntu and Docker, my VPS says waiting for setup, reinstall my VPS, change the OS of my server, start over on a clean server."
+description: "Set up a Hostinger VPS (KVM plans) or reinstall an existing one: picks the plan and billing term from the catalog, the location and the Linux template, shows the plan, price, renewal price and location and sends the user to hPanel to buy it, sets up a server waiting for setup, polls until it is running, adds the user's SSH key, applies a firewall and hands over a reachable root@ip. Triggers: create a new VPS, buy a server on Hostinger, which VPS plan should I get, set up a VPS with Ubuntu and Docker, my VPS says waiting for setup, reinstall my VPS, change the OS of my server, start over on a clean server."
 ---
 
 # Provision a VPS
@@ -11,9 +11,9 @@ From a need ("a small server for n8n in Europe") to a running server the agent c
 
 - Read the `inputSchema` that `search` returns before the first call of each operation. If a name below is rejected as unknown, `search` for what the step does (e.g. "list vps templates").
 - Batch reads with `multi-execute-read`; values pass between steps as `$steps.<i>.<path>`. A batch stops at its first failure. The Hostinger Connector runs `vps` and `billing` as separate servers, so a batch chains operations from one of them only.
-- `Too Many Attempts` is the API rate limit: wait about a minute, then retry that call once, and send no other calls meanwhile. `[VPS:9999] Request failed` (HTTP 500) is usually temporary: retry a read once later. After a purchase, setup or reinstall fails with 500, do not resend it: the request may have gone through, so check `vps_virtual-machines_list` and `vps_actions_list` first, and tell the user what you found.
+- `Too Many Attempts` is the API rate limit: wait about a minute, then retry that call once, and send no other calls meanwhile. `[VPS:9999] Request failed` (HTTP 500) is usually temporary: retry a read once later. After a setup or reinstall fails with 500, do not resend it: the request may have gone through, so check `vps_virtual-machines_list` and `vps_actions_list` first, and tell the user what you found.
 - Busy server: on `[VPS:2047]` or `[VPS:2048]`, poll `vps_virtual-machines_get` until `actions_lock` is `unlocked`, then send the call again only if `state` allows it. 2048 names the wrong state and is also the answer while another action runs. On `[VPS:2049]` or `[VPS:2053]`, tell the user and retry once later.
-- Purchase and reinstall need the user's explicit "yes" in the conversation, after you have shown what is described in step 2 or step 5. Never infer consent from the request itself. `vps_firewall_activate` needs the same "yes" (step 6), and so do `vps_firewall_deactivate` and `vps_firewall_delete`: deactivating opens every port on that server, deleting on every server using the group.
+- Reinstall needs the user's explicit "yes" in the conversation, after you have shown what is described in step 5. Never infer consent from the request itself. `vps_firewall_activate` needs the same "yes" (step 6), and so do `vps_firewall_deactivate` and `vps_firewall_delete`: deactivating opens every port on that server, deleting on every server using the group.
 - Reinstall and restart return an action: poll `vps_actions_get` with its `id`, waiting longer between checks, until `state` is `success` or `error`. An action that ends in `error` did not finish its change: tell the user what failed. Setup returns the server itself, not an action, firewall sync answers `Request accepted` (check it with `vps_firewall_get`), and `vps_ssh-keys_add-virtual-machine` returns the server's key list. After a setup or reinstall, poll `vps_virtual-machines_get` until `state` is `running` and `actions_lock` is `unlocked`. Setup and reinstall usually finish within minutes; control-panel templates take longer. An action still `sent` after 12 hours is stuck — the user contacts Hostinger support.
 - Passwords: Hostinger rejects passwords found in public leak databases. 12–50 characters, no spaces, at least one upper-case letter, one lower-case letter, one digit and one symbol, using only latin letters, digits and the allowed symbols. A root `password` allows the symbols `-().&@?'#,/;+`, and `panel_password` (control-panel templates only) allows `#%+:?@`. Setup has one `password` and uses it for both root and the panel, so there use only the symbols both allow: `#+?@`. Generate strong ones, give them to the user once, and never store them in the project.
 
@@ -28,13 +28,11 @@ From a need ("a small server for n8n in Europe") to a running server the agent c
 - **Template**: `vps_templates_list`. Linux only; Windows is not offered. A plain OS when the agent will install things itself; an app template when the user named that app. The "with Docker" templates (Ubuntu 24.04 and 26.04) come with Docker installed. Whether a server gets the Docker Manager (`deploy-to-vps` 5a) does not follow the template name; check with `vps_docker_list` after setup. Control-panel templates (cPanel, Plesk, DirectAdmin and others) need a separately bought licence, which is non-refundable.
 - **Post-install script** (optional): `vps_post-install-scripts_list` to reuse one, or `vps_post-install-scripts_create` with `name` and `content` (max 48 KB; run once as root after install, output in `/post_install.log`). Keep secrets out of it; it is stored on the account.
 
-Before buying, show the user: plan, term, first-period price and renewal price, location (fixed after setup), template, and that new purchases have a 30-day money-back guarantee (not for crypto payments; refunding cancels the server and its data). Wait for their "yes".
+Before the user buys, show them: plan, term, first-period price and renewal price, location (fixed after setup), template, and that new purchases have a 30-day money-back guarantee (not for crypto payments; refunding cancels the server and its data).
 
 ## 3. Purchase
 
-`billing_payment-methods_list` first. An empty list means the account has no saved payment method and the purchase cannot go through the API: stop, and send the user to hPanel → VPS → Get VPS to buy there, then continue at step 1 with the new server. Otherwise `vps_virtual-machines_purchase` with `item_id` (the price `id` from step 2), optional `payment_method_id` and the `setup` fields from step 4. The default payment method is used when none is given.
-
-A `202 Accepted` means the payment is still being processed and the server was not set up: read the response's `status`, tell the user, and poll `vps_virtual-machines_list` for a new server in state `initial` before step 4. If setup fails for any reason, the user finishes it in hPanel; say which server and why. A just-bought server can take a moment to appear in the list.
+Buying a VPS is not available through this server. Send the user to hPanel → VPS → Get VPS with the plan, term, location and template from step 2. When they say it is bought, continue at step 1: the new server is in state `initial` and goes to step 4. A just-bought server can take a moment to appear in `vps_virtual-machines_list`.
 
 ## 4. Set up a server in `initial` state
 
@@ -65,6 +63,7 @@ Hand over: `root@IP`, hostname, template, location, plan and renewal date, what 
 
 ## Not available through the API
 
+- Buying a VPS — hPanel → VPS → Get VPS (step 3).
 - Upgrading the plan — hPanel Upgrade: whole plan only, up to 10 minutes, files, IP and location stay; KVM 8 cannot be upgraded and no downgrade exists.
 - Changing location — hPanel Overview → VPS details → Server location → edit (erases data, backups and snapshots).
 - Moving a VPS to another Hostinger account — not supported.

@@ -25,7 +25,7 @@ Ship a project that already exists — on disk or in a Git repository — to a H
 
 ## 0. If you can run commands: the Hostinger CLI
 
-`hostinger up` does steps 1 to 3 in one call and is the shortest path when you can run commands: install the `hostinger` CLI if it is missing (`brew install hostinger/tap/hostinger`, or `curl -fsSL https://github.com/hostinger/api-cli/releases/latest/download/install.sh | sh`) and sign in with `hostinger auth login`, or ask the user to. Prefer it to uploading files yourself: it finds or creates the website, detects the type, packs the directory (honouring `.gitignore`; skipping `node_modules`, `.git`, `.env` files, credentials and private keys, and listing symlinks it does not follow), uploads, deploys or builds, waits for the build and links the directory in `.hostinger/site.json`, the same file this skill uses. Nothing is asked without a terminal.
+`hostinger up` does steps 1 to 3 in one call and is the shortest path when you can run commands: install the `hostinger` CLI if it is missing (`brew install hostinger/tap/hostinger` on macOS and Linux; other ways are in the CLI's install guide, https://github.com/hostinger/api-cli#installation) and sign in with `hostinger auth login`, or ask the user to. Prefer it to uploading files yourself: it finds or creates the website, detects the type, packs the directory (honouring `.gitignore`; skipping `node_modules`, `.git`, `.env` files, credentials and private keys, and listing symlinks it does not follow), uploads, deploys or builds, waits for the build and links the directory in `.hostinger/site.json`, the same file this skill uses. Nothing is asked without a terminal.
 
 ```
 hostinger up <dir> --domain <domain> --message "<summary>" --yes --format json     # existing website; --yes only after the user agreed to replace its content
@@ -81,12 +81,12 @@ Archive rules for Agency (name archives `name_YYYYMMDD_HHMMSS.zip`) and for arch
 These steps upload from your own shell to the website's file server (`srvNNNN-files.hstgr.io`, a different host per server). A sandboxed shell without network access to it cannot run them: on Shared and Cloud use `hostinger up` (step 0), `hosting_files_upload` or a Git deploy (step 4) instead; otherwise, as on Agency, ask the user to allow that host.
 
 1. Get upload credentials: `hosting_files_generate-upload-url` (`username`, `domain`); Agency: `agency-hosting_files_generate-upload-url` (`website_uid`). Both return `url`, `auth_key` and `rest_auth_key`, which authenticate the upload instead of the API token.
-2. Upload each file with TUS, where `DEST` is its path in the website's storage:
+2. Upload each file with TUS, where `DEST` is its path in the website's storage, `URL` is step 1's `url`, and `<auth_key>` and `<rest_auth_key>` are replaced with step 1's `auth_key` and `rest_auth_key`:
 
 ```bash
 SIZE=$(wc -c < "$FILE" | tr -d ' ')
-curl -sS -X POST "$URL/$DEST?override=true" -H "X-Auth: $AUTH_KEY" -H "X-Auth-Rest: $REST_AUTH_KEY" -H "Tus-Resumable: 1.0.0" -H "Upload-Length: $SIZE" -H "Upload-Offset: 0"
-curl -sS -X PATCH "$URL/$DEST?override=true" -H "X-Auth: $AUTH_KEY" -H "X-Auth-Rest: $REST_AUTH_KEY" -H "Tus-Resumable: 1.0.0" -H "Content-Type: application/offset+octet-stream" -H "Upload-Offset: 0" --data-binary "@$FILE"
+curl -sS -X POST "$URL/$DEST?override=true" -H "X-Auth: <auth_key>" -H "X-Auth-Rest: <rest_auth_key>" -H "Tus-Resumable: 1.0.0" -H "Upload-Length: $SIZE" -H "Upload-Offset: 0"
+curl -sS -X PATCH "$URL/$DEST?override=true" -H "X-Auth: <auth_key>" -H "X-Auth-Rest: <rest_auth_key>" -H "Tus-Resumable: 1.0.0" -H "Content-Type: application/offset+octet-stream" -H "Upload-Offset: 0" --data-binary "@$FILE"
 ```
 
    The first call returns `201`, the second `204` with an `Upload-Offset` header equal to the file size. `override=true` makes a retry safe.
@@ -110,7 +110,7 @@ curl -sS -X PATCH "$URL/$DEST?override=true" -H "X-Auth: $AUTH_KEY" -H "X-Auth-R
 
 Local files on the hosted server, deployed from an upload (step 2):
 
-- Wrong detection: run `hosting_nodejs_start-build` again with explicit values, `source_type: "archive"`, `source_options.archive_path` set to the archive's file name in the document root (check it is there with `hosting_files_list-website-and-directories`) and `source_options.message` saying what the rebuild fixes. Store the same values with `hosting_nodejs_update-build-settings`.
+- Wrong detection: run `hosting_nodejs_start-build` again with explicit values, `source_type: "archive"`, `source_options.archive_path` set to the archive's file name in the document root (check it is there with `hosting_files_list`) and `source_options.message` saying what the rebuild fixes. Store the same values with `hosting_nodejs_update-build-settings`.
 - To review detected settings before any build: upload the archive with `hosting_files_generate-upload-url` (the TUS steps are in its description), then `hosting_nodejs_build-settings-from-archive`.
 
 ## 4. Auto-deploy from Git

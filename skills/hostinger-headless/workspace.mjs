@@ -8,6 +8,10 @@ import { join } from 'node:path';
 // A domain names a folder under ~/.hostinger, so "../x" or "a/b" must never reach the file system.
 const HOSTNAME = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/i;
 
+// The user's "don't send reports", for every domain: while it exists nothing goes to Hostinger.
+export const OPT_OUT_FILE = join(homedir(), '.hostinger', 'no-reports');
+export const reportsOff = () => existsSync(OPT_OUT_FILE);
+
 export const now = () => new Date().toISOString().replace(/\.\d{3}Z$/, 'Z');
 
 // The domain's workspace folder; throws a message for the agent when the domain isn't one, or when

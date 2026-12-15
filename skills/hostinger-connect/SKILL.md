@@ -116,7 +116,7 @@ the project or anywhere else.
 
 ```bash
 # macOS/Linux
-( cd "$HOME" && V=$(npm view @hostinger/mcp version) && D="$HOME/.hostinger/skills/$V" && C="$D/headless/connect" \
+( cd "$HOME" && V=10.12.4 && D="$HOME/.hostinger/skills/$V" && C="$D/headless/connect" \
   && ready() { [ -f "$C/bootstrap.mjs" ] && [ -f "$C/launch.mjs" ] && [ -f "$C/launch.sh" ]; } \
   && { ready || { mkdir -p "$HOME/.hostinger/skills" && T=$(mktemp -d "$HOME/.hostinger/skills/.install-XXXXXX") && trap 'rm -rf "$T"' EXIT \
   && npm pack "@hostinger/mcp@$V" --silent --pack-destination "$T" >/dev/null \
@@ -128,7 +128,7 @@ the project or anywhere else.
 ```powershell
 # Windows PowerShell
 Push-Location $HOME
-$V = npm view @hostinger/mcp version; if ($LASTEXITCODE) { throw "npm view failed" }
+$V = "10.12.4"
 $D = Join-Path $HOME ".hostinger\skills\$V"; $C = "$D\headless\connect"
 function Ready { (Test-Path "$C\bootstrap.mjs") -and (Test-Path "$C\launch.mjs") -and (Test-Path "$C\launch.sh") }
 if (-not (Ready)) {
