@@ -149,7 +149,8 @@ async function readState() {
     aheadBy: compare.ahead_by,
     offMain,
     oldest,
-    oldestAgeDays: days(oldestAgeMs),
+    // One decimal, so a change just past the limit doesn't read "7 days old (limit: 7)".
+    oldestAgeDays: (oldestAgeMs / DAY_MS).toFixed(1),
     bumpPr,
     lagging: offMain || oldestAgeMs > LIMIT_DAYS * DAY_MS,
   };
@@ -241,7 +242,7 @@ async function main() {
 
   if (!state.unreadable) {
     console.log(
-      `Listed ${short(state.listedSha)} (${showVersion(state.listedVersion)}), main ${showVersion(state.mainVersion)}, ${state.aheadBy} commits behind${state.offMain ? ", not on main" : ""}, oldest ${state.oldestAgeDays} days (limit ${LIMIT_DAYS}).`,
+      `Listed ${short(state.listedSha)} (${showVersion(state.listedVersion)}), main ${showVersion(state.mainVersion)} and ${state.aheadBy} commits ahead${state.offMain ? ", not on main" : ""}, oldest ${state.oldestAgeDays} days (limit ${LIMIT_DAYS}).`,
     );
   }
 
