@@ -22,7 +22,10 @@ const LISTED_REF_OVERRIDE = process.env.LISTED_REF_OVERRIDE || "";
 
 const PLUGIN = "hostinger";
 const LIMIT_DAYS = 7;
-const ASSIGNEE = "eylul-guleryuz";
+// Arnas Donauskas relays listing requests to Anthropic support; Hostinger has no
+// direct Anthropic partner contact.
+const ASSIGNEE = "ArnasDon";
+const ASSIGNEE_NAME = "Arnas Donauskas";
 const LABEL = "listing-drift";
 const MARKETPLACE_REPO = "anthropics/claude-plugins-official";
 const LISTING_URL =
@@ -177,7 +180,7 @@ The check reads \`source.sha\` of the \`${PLUGIN}\` entry in [${MARKETPLACE_REPO
 function bumpPrAdvice(pr) {
   if (!pr) {
     return {
-      line: `No bump PR is open from \`${BUMP_BRANCH}\`. Anthropic's nightly bump workflow should open one; if none appears within a day, ask them why.`,
+      line: `No bump PR is open from \`${BUMP_BRANCH}\`. Anthropic's nightly bump workflow should open one within a day.`,
       ask: `bump the \`${PLUGIN}\` entry`,
     };
   }
@@ -213,8 +216,18 @@ function laggingIssue(s) {
 
 ${line}
 
-**What to do:** ask the Anthropic partner contact to ${ask}. Users who need the latest version meanwhile can install from this repo: \`/plugin marketplace add ${REPO}\`.${FOOTER}`,
+**What to do:** ${ASSIGNEE_NAME} asks Anthropic support to ${ask}. Users who need the latest version meanwhile can install from this repo: \`/plugin marketplace add ${REPO}\`.${FOOTER}`,
   };
+}
+
+async function assignable(login) {
+  try {
+    await gh(`/repos/${REPO}/assignees/${login}`);
+    return true;
+  } catch (err) {
+    console.log(`::warning::Can't assign ${login}: ${err.message}`);
+    return false;
+  }
 }
 
 async function openIssue() {
@@ -251,6 +264,10 @@ async function main() {
   else action = existing ? `close #${existing.number}` : "none";
   console.log(`Action: ${action}${DRY_RUN ? " (dry run)" : ""}`);
   if (alarm) console.log(`\n# ${alarm.title}\n\n${alarm.body}`);
+  // An unassignable login (left the org, lost access) opens the issue unassigned
+  // rather than failing the run: the alarm matters more than who it lands on.
+  const assignees = alarm && !existing && (await assignable(ASSIGNEE)) ? [ASSIGNEE] : [];
+  if (alarm && !existing) console.log(`Assignee: ${assignees[0] ?? `none (${ASSIGNEE} can't be assigned)`}`);
   if (DRY_RUN || action === "none") return;
 
   if (alarm && existing) {
@@ -259,7 +276,7 @@ async function main() {
     await ensureLabel();
     const issue = await gh(`/repos/${REPO}/issues`, {
       method: "POST",
-      body: { ...alarm, labels: [LABEL], assignees: [ASSIGNEE] },
+      body: { ...alarm, labels: [LABEL], assignees },
     });
     console.log(`Opened ${issue.html_url}`);
   } else {
