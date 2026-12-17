@@ -43,67 +43,39 @@ function skillName(skillFile) {
 
 const LEFT_OUT_SKILLS = new Set(["hostinger-connect"]);
 const KEPT_TOOL_ROUTES = new Set(["claude-code.md"]);
+// The plugin uses only its hosted MCP server, so headless ships without the local server's launcher.
+const LOCAL_SERVER_FILES = new Set(["connect/launch.mjs", "connect/launch.sh", "connect/bootstrap.mjs", "hostinger-mcp.mjs"]);
 
 function shipsFile(skill, relative) {
   const parts = relative.split(path.sep);
   if (parts[0] === "entry") return false;
+  if (skill === "hostinger-headless" && LOCAL_SERVER_FILES.has(parts.join("/"))) return false;
   if (skill === "hostinger-headless" && parts[0] === "connect" && parts[1] === "tools" && parts.length === 3) {
     return KEPT_TOOL_ROUTES.has(parts[2]);
   }
   return true;
 }
 
-const SERVER_SETUP = /mcp add|--add-mcp|mcpServers|mcp_servers|custom connector|Add Your Own|remote (\(HTTP\) )?MCP server/i;
+// Anthropic's directory refuses skills that add a server, fetch code, change other plugins or send
+// usage pings. Text between omit-in-plugin markers is for the web flow only.
+const FORBIDDEN = [
+  [/mcp add|--add-mcp|mcpServers|mcp_servers|custom connector|Add Your Own|remote (\(HTTP\) )?MCP server/i, "tells the user to add an MCP server"],
+  [/\b(npx|npm (pack|install|i|exec|view))\b.*@hostinger\/mcp|['"]@hostinger\/mcp/, "fetches or runs @hostinger/mcp"],
+  [/\bclaude (plugin (enable|disable|install|uninstall)|mcp remove)\b/, "changes the user's plugins or MCP servers"],
+  [/headless\.skill\.use/, "sends a usage ping", ".md"],
+];
+const WEB_ONLY = /^[ \t]*<!-- omit-in-plugin -->\n[\s\S]*?^[ \t]*<!-- \/omit-in-plugin -->\n?/gm;
 
-function assertNoServerSetup() {
+function prepareForPlugin() {
   for (const entry of readdirSync(outDir, { recursive: true, withFileTypes: true })) {
     if (!entry.isFile()) continue;
     const file = path.join(entry.parentPath, entry.name);
-    const line = readFileSync(file, "utf8").split("\n").find((text) => SERVER_SETUP.test(text));
-    if (line) {
-      throw new Error(`${path.relative(outDir, file)} tells the user to add an MCP server: ${line.trim()}`);
+    let text = readFileSync(file, "utf8");
+    if (file.endsWith(".md")) writeFileSync(file, (text = text.replace(WEB_ONLY, "")));
+    for (const [pattern, what, ext = ""] of FORBIDDEN) {
+      const line = file.endsWith(ext) && text.split("\n").find((candidate) => pattern.test(candidate));
+      if (line) throw new Error(`${path.relative(outDir, file)} ${what}: ${line.trim()}`);
     }
-  }
-}
-
-function syncedVersion(root) {
-  const stamp = path.join(root, "headless", "VERSION");
-  const match = readFileSync(stamp, "utf8").match(/^version=(\d+\.\d+\.\d+)$/m);
-  if (!match) {
-    throw new Error(`No release version in ${stamp}`);
-  }
-  return match[1];
-}
-
-// Anthropic's plugin directory rejects skills that run whatever release is newest, so the plugin's
-// copy names the exact release it was synced from. Upstream keeps following the latest one.
-function pinServerPackage(version) {
-  const pins = [
-    ["@hostinger/mcp@latest", `@hostinger/mcp@${version}`],
-    ["$(npm view @hostinger/mcp version)", version],
-    ['$V = npm view @hostinger/mcp version; if ($LASTEXITCODE) { throw "npm view failed" }', `$V = "${version}"`],
-    ["npm install -g @hostinger/mcp", `npm install -g @hostinger/mcp@${version}`],
-  ];
-  const missing = new Set(pins.map(([floating]) => floating));
-
-  for (const entry of readdirSync(outDir, { recursive: true, withFileTypes: true })) {
-    if (!entry.isFile()) continue;
-    const file = path.join(entry.parentPath, entry.name);
-    const original = readFileSync(file, "utf8");
-    let text = original;
-    for (const [floating, pinned] of pins) {
-      if (!text.includes(floating)) continue;
-      text = text.replaceAll(floating, () => pinned);
-      missing.delete(floating);
-    }
-    if (/@hostinger\/mcp@[a-z]|npm view @hostinger\/mcp|\b(install|add)\b[^\n`]*@hostinger\/mcp(?!@)/.test(text)) {
-      throw new Error(`${path.relative(outDir, file)} still resolves @hostinger/mcp at run time`);
-    }
-    if (text !== original) writeFileSync(file, text);
-  }
-
-  if (missing.size > 0) {
-    throw new Error(`Nothing to pin for: ${[...missing].join(" | ")}`);
   }
 }
 
@@ -129,8 +101,7 @@ try {
     });
     names.push(name);
   }
-  pinServerPackage(syncedVersion(root));
-  assertNoServerSetup();
+  prepareForPlugin();
 
   console.log(`Synced ${names.length} skills from ${label}: ${names.join(", ")}`);
 } finally {
