@@ -206,7 +206,7 @@ here (the quirks named are under *Known Hostinger quirks* in the top-level `SKIL
 >   200 is a passing, complete deploy. Never fail or hold the deploy because checkout is unavailable.
 > - **PocketBase** (`site.json → backend: "pocketbase"`): the backend lives on this domain at `/api`
 >   and `/_`, so check both survived and that the credentials URL is a 404, then run
->   `node <skill>/steps/04-content-model/pocketbase/scripts/pb-verify.mjs ~/.hostinger/<domain>/.pocketbase/credentials.json ~/.hostinger/<domain>/pocketbase/schema.json`
+>   `cd "$HOME" && node <skill>/steps/04-content-model/pocketbase/scripts/pb-verify.mjs ~/.hostinger/<domain>/.pocketbase/credentials.json ~/.hostinger/<domain>/pocketbase/schema.json`
 >   and expect `READY` (its last check, the website serving the app, now passes). If `/api/health`
 >   fails while the root serves the app, the app is answering `/api`: move its routes off that prefix
 >   and redeploy. If the credentials URL returns anything but 404, rotate the superuser at once

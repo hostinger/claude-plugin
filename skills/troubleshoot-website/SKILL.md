@@ -1,6 +1,6 @@
 ---
 name: troubleshoot-website
-description: "Diagnose and fix a website on Hostinger web hosting (Shared, Cloud or Agency plans) that is down, slow, erroring, insecure or failing to build. Checks the site from outside, reads builds, runtime and error logs, malware scans, WordPress health, SSL, cache and PHP settings through the Hostinger MCP, names the cause with evidence, and applies the fix once the user agrees. Triggers: my site is down, site not loading, 500 / 502 / 503 error, white screen, error establishing a database connection, site is slow, SSL or certificate warning, not secure, changes not showing, site hacked or malware warning, redirects to the old domain, Node.js build failed, app keeps crashing."
+description: "Diagnose and fix a website on Hostinger web hosting (Shared, Cloud or Agency plans) that is down, slow, erroring, insecure or failing to build. Checks the site from outside, reads builds, runtime and error logs, malware scans, WordPress health, SSL, cache and PHP settings through the Hostinger MCP, names the cause with evidence, and applies the fix once the user agrees. Triggers: my site is down, site not loading, 500 / 502 / 503 error, white screen, error establishing a database connection, site is slow, SSL or certificate warning, not secure, changes not showing, site hacked or malware warning, redirects to the old domain, Node.js build failed, app keeps crashing. Don't use for: sites on a VPS (use troubleshoot-vps), sites hosted elsewhere, or bugs in the local codebase that are not deployed."
 ---
 
 # Troubleshoot a website

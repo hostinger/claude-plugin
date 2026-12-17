@@ -1,6 +1,6 @@
 ---
 name: make-website-agent-ready
-description: "Make a website ready for AI agents: runs the Hostinger agent readiness scan on the live site, ranks the failed checks by points lost, fixes them in the local codebase (robots.txt, sitemap, llms.txt, head tags, JSON-LD, contact and pricing links, server-rendered content, Link headers, Markdown negotiation, WebMCP tools, MCP server card), verifies each fix against a local build, and reports what was fixed, skipped and left open. Never deploys. Triggers: make my site agent ready, agent readiness score, is my website AI-ready, improve my agent readiness grade, can ChatGPT / Claude read my site, add llms.txt, fix my agent readiness scan."
+description: "Make a website ready for AI agents: runs the Hostinger agent readiness scan on the live site, ranks the failed checks by points lost, fixes them in the local codebase (robots.txt, sitemap, llms.txt, head tags, JSON-LD, contact and pricing links, server-rendered content, Link headers, Markdown negotiation, WebMCP tools, MCP server card), verifies each fix against a local build, and reports what was fixed, skipped and left open. Never deploys. Triggers: make my site agent ready, agent readiness score, is my website AI-ready, improve my agent readiness grade, can ChatGPT / Claude read my site, add llms.txt, fix my agent readiness scan. Don't use for: general SEO or design work, deploying the fixes (use a deploy skill), or sites with no local codebase to change."
 ---
 
 # Make a website agent ready

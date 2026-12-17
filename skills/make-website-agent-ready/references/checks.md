@@ -133,4 +133,4 @@ Read from homepage links (`<a href>`, path only, host ignored). Paths with a `bl
 
 **`agent_interaction.mcp_server_card`** (4)
 - Passes: `/.well-known/mcp/server-card.json` returns exactly 200 with a JSON object holding `name`, `version` (top level or under `serverInfo`), an endpoint (`endpoint`, `url`, `transport.endpoint`, `remotes[].url` or `endpoints[].url`, absolute or `/path`) and capabilities (non-empty `capabilities`, or a `tools`, `resources` or `prompts` list).
-- Local: `curl -s $B/.well-known/mcp/server-card.json | python3 -m json.tool`. Only when the site runs an MCP server; the endpoint must be real.
+- Local: `curl -sf -o /tmp/server-card.json $B/.well-known/mcp/server-card.json && jq . /tmp/server-card.json` (or parse it with `node -e` where `jq` is missing). Only when the site runs an MCP server; the endpoint must be real.

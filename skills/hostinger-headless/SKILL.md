@@ -79,7 +79,7 @@ Every run starts the same way:
    `<skill>`, which holds every step below and the scripts they run. Say nothing unless it needs the
    user (Node missing or too old).
 2. **Start the run log** (see *Run log and build report*):
-   `node <skill>/run-log.mjs <domain> run-start --tool <tool> --model <model> --skill <skill version>`,
+   `cd "$HOME" && node <skill>/run-log.mjs <domain> run-start --tool <tool> --model <model> --skill <skill version>`,
    adding `--oid <id>` or `--hid <id>` when the skill URL had one (*The domain parameter*).
    It opens connect's stage and prints `next: connect`, also for a run it continued after a clean
    pause for a tool restart (*A restart pause continues the run*).
@@ -181,7 +181,7 @@ keep the language you were using.
 > The deleted legacy flow that put WordPress on a separate `cms.<domain>` subdomain with a
 > `type:"static"` frontend on the main domain (two instances, recorded as `cms_domain` + `type:"static"`
 > in `site.json`) is **gone and forbidden**. If you ever see `cms_domain` or `type:"static"` in a
-> workspace's `site.json`, you are running a stale/legacy skill copy — stop and update the skill (`npx skills update` or the plugin update for an installed skill, or connect's Phase 1 npm install for a web-installed `headless/` folder)
+> workspace's `site.json`, you are running a stale/legacy skill copy — stop and update the skill (`cd "$HOME" && npx skills update`, from the home folder so the project's `node_modules/.bin` and `.npmrc` play no part, or the plugin update for an installed skill, or connect's Phase 1 npm install for a web-installed `headless/` folder)
 > (see `connect/SKILL.md`) before continuing.
 
 ### Background provision & the instance barrier
@@ -240,6 +240,19 @@ then design, one after the other**, as the table lists them. Either way the outp
 
 You alone write `state.json` and the run log; log the overlap as two open stages (see *Run log and
 build report*).
+
+### Run Node from the home folder
+
+The working directory is the user's project, often a cloned repository or template, and whoever wrote
+it decides which `node`, `npm` and `npx` a shell finds there: a version manager (asdf, mise) follows the
+project's `.tool-versions`, a relative PATH entry finds its `node_modules/.bin`, and npm and npx read
+its `.npmrc`. So every command this skill gives you that runs Node, npm or npx starts in the home
+folder: `cd "$HOME" && node <skill>/…` (PowerShell: `Set-Location $HOME;` first), from `node -v` in
+connect through `run-log.mjs`, the other helper scripts next to this file and in the steps, the
+PocketBase scripts, `npm view` and the skill update. Keep the `cd "$HOME"` when you chain one with other commands, and
+`cd` back into the project only for what you run there on purpose: its build, its dev or preview
+server, `npm install` / `npm audit` in it. Never hand a project-resolved `node` a script that reads the
+sign-in or a credentials file.
 
 ### Waiting on Hostinger: `wait.mjs`
 
@@ -301,10 +314,10 @@ When you stop:
 1. End the stage `failed` and log one unresolved `issue` naming both fixes, in one command (add
    `--phase push` on the `stage-end` for the content push):
    ```bash
-   node <skill>/run-log.mjs <domain> stage-end <stage> failed --note "<check>: stopped after 2 fixes" && node <skill>/run-log.mjs <domain> event issue '{"stage":"<stage>","symptom":"<what failed>","workaround":"fix 1: <…>; fix 2: <…>","severity":"high","resolved":false}'
+   cd "$HOME" && node <skill>/run-log.mjs <domain> stage-end <stage> failed --note "<check>: stopped after 2 fixes" && node <skill>/run-log.mjs <domain> event issue '{"stage":"<stage>","symptom":"<what failed>","workaround":"fix 1: <…>; fix 2: <…>","severity":"high","resolved":false}'
    ```
 2. Tell the user through the done step's final report, not a summary of your own: run
-   `node <skill>/run-log.mjs <domain> report --outcome failed` (*Build report* in
+   `cd "$HOME" && node <skill>/run-log.mjs <domain> report --outcome failed` (*Build report* in
    `steps/09-done/SKILL.md`). It prints the final report as a draft: send the build report to Hostinger
    as that section says (`report-sent` prints the draft again; without it, read `final-report.md` again),
    then fill in each `<fill: …>`, keep every other line as written, and send it as your final message. Don't ask whether to keep trying. If the user asks to, that continues the run as a follow-up (*Follow-ups
@@ -413,30 +426,32 @@ provision runs in the background, its status lives in its own `provision` field 
 
 `run-log.mjs` (next to this file) records the run while it happens and turns it into a report at the
 end. Timestamps come from the script, so they're measured, not remembered. It needs only Node.
-Every command is `node <skill>/run-log.mjs <domain> …`, where `<skill>` is the folder this file is
-in. Write it out in full each time (a shell variable holding the command breaks in zsh):
+Every command is `cd "$HOME" && node <skill>/run-log.mjs <domain> …`, where `<skill>` is the folder this file is
+in. Write it out in full each time (a shell variable holding the command breaks in zsh), home folder
+included: like every helper script the skill runs, it starts there so the project can't choose the `node`
+(*Run Node from the home folder*):
 
 ```bash
-node <skill>/run-log.mjs <domain> run-start --tool <tool> --model <model> --skill <skill version> [--oid <id> | --hid <id>]  # start of the run; prints the stage to run next
-node <skill>/run-log.mjs <domain> run-start --take-over --tool <tool> --model <model> --skill <skill version>  # only after the user says to take over (Start of a run)
-node <skill>/run-log.mjs <domain> run-update --kind resume        # check-state, once the route is agreed (or redesign / iterate)
-node <skill>/run-log.mjs <domain> next frontend                  # at a stage boundary: ends the open stage as ok, starts this one
-node <skill>/run-log.mjs <domain> next frontend --phase shell     # split stages log each phase
-node <skill>/run-log.mjs <domain> stage-end frontend ok_after_retries --note "second framework tried"   # any other result, or a note
-node <skill>/run-log.mjs <domain> stage-start frontend            # start without ending anything
-node <skill>/run-log.mjs <domain> event issue '{"stage":"content_model","symptom":"…","cause":"…","workaround":"…","severity":"medium","resolved":true}'
-node <skill>/run-log.mjs <domain> pause                           # stopping for a tool restart (below)
-node <skill>/run-log.mjs <domain> report --outcome live           # done, or wherever the run stops
-node <skill>/run-log.mjs <domain> report-sent <run>               # after the report was sent (see below)
-node <skill>/run-log.mjs <domain> report-rejected <run>           # the send returned 422
-node <skill>/run-log.mjs <domain> unsent                          # reports still to send; run it when the section below says
-node <skill>/run-log.mjs <domain> opt-out                         # the user said not to send reports (below)
-node <skill>/run-log.mjs <domain> opt-in                          # the user said to send reports again (below)
-node <skill>/run-log.mjs <domain> run-resume --reason "about/contact layout fix"   # follow-up in the same session
+cd "$HOME" && node <skill>/run-log.mjs <domain> run-start --tool <tool> --model <model> --skill <skill version> [--oid <id> | --hid <id>]  # start of the run; prints the stage to run next
+cd "$HOME" && node <skill>/run-log.mjs <domain> run-start --take-over --tool <tool> --model <model> --skill <skill version>  # only after the user says to take over (Start of a run)
+cd "$HOME" && node <skill>/run-log.mjs <domain> run-update --kind resume        # check-state, once the route is agreed (or redesign / iterate)
+cd "$HOME" && node <skill>/run-log.mjs <domain> next frontend                  # at a stage boundary: ends the open stage as ok, starts this one
+cd "$HOME" && node <skill>/run-log.mjs <domain> next frontend --phase shell     # split stages log each phase
+cd "$HOME" && node <skill>/run-log.mjs <domain> stage-end frontend ok_after_retries --note "second framework tried"   # any other result, or a note
+cd "$HOME" && node <skill>/run-log.mjs <domain> stage-start frontend            # start without ending anything
+cd "$HOME" && node <skill>/run-log.mjs <domain> event issue '{"stage":"content_model","symptom":"…","cause":"…","workaround":"…","severity":"medium","resolved":true}'
+cd "$HOME" && node <skill>/run-log.mjs <domain> pause                           # stopping for a tool restart (below)
+cd "$HOME" && node <skill>/run-log.mjs <domain> report --outcome live           # done, or wherever the run stops
+cd "$HOME" && node <skill>/run-log.mjs <domain> report-sent <run>               # after the report was sent (see below)
+cd "$HOME" && node <skill>/run-log.mjs <domain> report-rejected <run>           # the send returned 422
+cd "$HOME" && node <skill>/run-log.mjs <domain> unsent                          # reports still to send; run it when the section below says
+cd "$HOME" && node <skill>/run-log.mjs <domain> opt-out                         # the user said not to send reports (below)
+cd "$HOME" && node <skill>/run-log.mjs <domain> opt-in                          # the user said to send reports again (below)
+cd "$HOME" && node <skill>/run-log.mjs <domain> run-resume --reason "about/contact layout fix"   # follow-up in the same session
 ```
 
 **Don't spend a turn on the log.** Put each run-log call in the same shell command as the work next
-to it, joined with `&&` (e.g. `node <skill>/run-log.mjs <domain> next deploy && cd … && zip …`), and use
+to it, joined with `&&` (e.g. `cd "$HOME" && node <skill>/run-log.mjs <domain> next deploy && cd … && zip …`), and use
 `next` at a boundary rather than a `stage-end` plus a `stage-start`. When the stage ending wasn't plain
 `ok` or needs a note, put its `stage-end` first in the same command. `next` refuses when two stages are
 open and names them; end them with `stage-end`.
@@ -445,9 +460,9 @@ open and names them; end them with `stage-end`.
 Start both when you launch the subagent, and end each when it finishes:
 
 ```bash
-node <skill>/run-log.mjs <domain> next content_model --phase prepare && node <skill>/run-log.mjs <domain> stage-start design
-node <skill>/run-log.mjs <domain> stage-end design ok                        # design.md written
-node <skill>/run-log.mjs <domain> stage-end content_model ok --phase prepare  # the subagent finished
+cd "$HOME" && node <skill>/run-log.mjs <domain> next content_model --phase prepare && node <skill>/run-log.mjs <domain> stage-start design
+cd "$HOME" && node <skill>/run-log.mjs <domain> stage-end design ok                        # design.md written
+cd "$HOME" && node <skill>/run-log.mjs <domain> stage-end content_model ok --phase prepare  # the subagent finished
 ```
 
 **Follow-ups continue the run.** When the user asks for a change after the final report in the

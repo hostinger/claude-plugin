@@ -139,7 +139,7 @@ direction.
 after checking it against a pinned hash:
 
 ```sh
-node <skill>/design-reference.mjs frontend-design
+cd "$HOME" && node <skill>/design-reference.mjs frontend-design
 ```
 
 When `brief.md` → *Design direction* has a `Design skill:` line, run it again with that name too.
@@ -152,7 +152,7 @@ A named design skill's taste wins over frontend-design's, since the owner asked 
 
 A run that exits non-zero has printed why (offline, or the upstream file changed). Go on from this
 step's own rules without telling or asking the user, and log it so the build report shows the gap:
-`node <skill>/run-log.mjs <domain> event issue '{"stage":"design","symptom":"design reference <name> skipped: <reason>","workaround":"went on without it","severity":"low"}'`.
+`cd "$HOME" && node <skill>/run-log.mjs <domain> event issue '{"stage":"design","symptom":"design reference <name> skipped: <reason>","workaround":"went on without it","severity":"low"}'`.
 
 Write three directions that **all fit the brief** but are **genuinely different**. Vary at least two
 of: palette (temperature, saturation, light vs. dark), type personality (geometric, grotesk, serif,
@@ -255,7 +255,7 @@ Compute every pair in **one run**: list them all, then pass the list to this com
 pair by pair.
 
 ```sh
-node -e '
+cd "$HOME" && node -e '
 const L = h => { const c = h.match(/\w\w/g).map(x => parseInt(x, 16) / 255)
   .map(v => v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
   return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
@@ -309,7 +309,7 @@ For each family, prefer the variable package and fall back to the static one:
 `@fontsource-variable/<slug>`, then `@fontsource/<slug>`. Look up every family in **one command**:
 
 ```sh
-for f in <slug-1> <slug-2>; do for p in @fontsource-variable/$f @fontsource/$f; do
+cd "$HOME" && for f in <slug-1> <slug-2>; do for p in @fontsource-variable/$f @fontsource/$f; do
   v=$(npm view $p version 2>&1) && echo "$p $v" || { echo "$v" | grep -q E404 && echo "$p none" || echo "$p error"; }; done; done
 ```
 
