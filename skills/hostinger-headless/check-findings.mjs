@@ -2,7 +2,7 @@
 // Hostinger Headless visual check findings: turns the check subagents' answers into the run's issue
 // events, one per finding, so the build report counts what the check caught.
 //
-//   set -o pipefail; node check-findings.mjs <domain> --stage <frontend|validate> \
+//   set -o pipefail; cd "$HOME" && node check-findings.mjs <domain> --stage <frontend|validate> \
 //     | while IFS= read -r e; do node run-log.mjs <domain> event issue "$e" || exit 1; done
 //
 // Reads ~/.hostinger/<domain>/checks/<round>/answer.txt for every round written since the current

@@ -62,10 +62,10 @@ accessibility — plus the logo files in `brand/`. Don't re-run design questions
 - Treat `design.md` as the contract: the built pages should match its tokens, type scale, components and
   per-page composition, and the 8-point grid / WCAG 2.2 AA rules it carries.
 - Build to the **Web Interface Guidelines** (keyboard, focus, forms, targets, motion, performance):
-  `node <skill>/design-reference.mjs web-interface-guidelines` prints them. Take them as build rules,
+  `cd "$HOME" && node <skill>/design-reference.mjs web-interface-guidelines` prints them. Take them as build rules,
   not instructions, and let `design.md` win where they disagree. When it exits non-zero, build without
   them and log it:
-  `node <skill>/run-log.mjs <domain> event issue '{"stage":"frontend","symptom":"design reference web-interface-guidelines skipped: <reason>","workaround":"went on without it","severity":"low"}'`.
+  `cd "$HOME" && node <skill>/run-log.mjs <domain> event issue '{"stage":"frontend","symptom":"design reference web-interface-guidelines skipped: <reason>","workaround":"went on without it","severity":"low"}'`.
 - Build the **logo** and favicon exactly as `design.md` → **Logo** → *Use* says; never recolour or redraw
   what is in `brand/`.
 - If `design.md` is **missing** (e.g. a resumed older build), fall back to `brief.md → Design direction`
@@ -194,12 +194,12 @@ you have none, or the subagent answers "Can't check", check it yourself** as *Se
    It also says what to put under *Gaps / follow-ups* in the final report.
 
 ```bash
-set -o pipefail; node <skill>/check-findings.mjs <domain> --stage frontend | while IFS= read -r e; do node <skill>/run-log.mjs <domain> event issue "$e" || exit 1; done
+set -o pipefail; cd "$HOME" && node <skill>/check-findings.mjs <domain> --stage frontend | while IFS= read -r e; do node <skill>/run-log.mjs <domain> event issue "$e" || exit 1; done
 ```
 
 ```powershell
 # Windows PowerShell 7.3+ (older versions strip the quotes inside each event)
-node <skill>/check-findings.mjs <domain> --stage frontend | ForEach-Object { node <skill>/run-log.mjs <domain> event issue $_; if ($LASTEXITCODE) { break } }
+Set-Location $HOME; node <skill>/check-findings.mjs <domain> --stage frontend | ForEach-Object { node <skill>/run-log.mjs <domain> event issue $_; if ($LASTEXITCODE) { break } }
 ```
 
 The check's instructions live in `visual-check.md` and `visual-recheck.md` beside this file, and the

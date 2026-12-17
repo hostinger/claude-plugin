@@ -33,8 +33,8 @@ asks, decides and writes, and sends unsent build reports once:
 
 **After the user's first reply here, whichever question it answers, send the unsent build reports**,
 unless check-state already did after a reply there. If the reply says "don't send reports", run
-`node <skill>/run-log.mjs <domain> opt-out` instead. Otherwise run
-`node <skill>/run-log.mjs <domain> unsent` and send each report it lists, as *Run log and build report*
+`cd "$HOME" && node <skill>/run-log.mjs <domain> opt-out` instead. Otherwise run
+`cd "$HOME" && node <skill>/run-log.mjs <domain> unsent` and send each report it lists, as *Run log and build report*
 in the top-level `SKILL.md` says. One try each, and a failure doesn't hold up the conversation. Send
 nothing before that reply, and a skipped question isn't one; with no one there to answer, the end of the
 run sends them.

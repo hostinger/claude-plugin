@@ -214,7 +214,7 @@ HTML to `report.html` in the workspace:
 
 ```bash
 # one shell command; one `event good` per thing that went well, if not logged yet
-node <skill>/run-log.mjs <domain> event good '{"text":"<something that went well>"}' && \
+cd "$HOME" && node <skill>/run-log.mjs <domain> event good '{"text":"<something that went well>"}' && \
 node <skill>/run-log.mjs <domain> stage-end done ok && \
 node <skill>/run-log.mjs <domain> unsent && \
 node <skill>/run-log.mjs <domain> report --outcome <live|stopped> [--tokens '<json>']
@@ -233,7 +233,7 @@ locally only, as the user asked.
 **On a failed run** the done stage doesn't run, so leave out `stage-end done ok`:
 
 ```bash
-node <skill>/run-log.mjs <domain> event good '{"text":"<something that went well>"}' && \
+cd "$HOME" && node <skill>/run-log.mjs <domain> event good '{"text":"<something that went well>"}' && \
 node <skill>/run-log.mjs <domain> unsent && \
 node <skill>/run-log.mjs <domain> report --outcome failed [--tokens '<json>']
 ```

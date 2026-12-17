@@ -1,11 +1,11 @@
 ---
 name: deploy-to-hosting
-description: "Deploy an existing project to a website on Hostinger web hosting (Shared, Cloud or Agency plans) and keep it deployed: picks the right deploy for static sites, Node.js apps (Next.js, Nuxt, Express, Vite and similar), PHP apps and WordPress plugins or themes, sets up auto-deploy from GitHub or GitLab, manages Node.js environment variables and MySQL databases, and verifies the live site. Triggers: deploy this project, deploy to Hostinger, host this file or HTML page on Hostinger, publish this page, push my app live, redeploy, set up auto-deploy, connect my GitHub repo, add environment variables, my app needs a database, deploy my WordPress plugin or theme."
+description: "Deploy an existing project to a website on Hostinger web hosting (Shared, Cloud or Agency plans) and keep it deployed: picks the right deploy for static sites, Node.js apps (Next.js, Nuxt, Express, Vite and similar), PHP apps and WordPress plugins or themes, sets up auto-deploy from GitHub or GitLab, manages Node.js environment variables and MySQL databases, and verifies the live site. Triggers: deploy this project, deploy to Hostinger, host this file or HTML page on Hostinger, publish this page, push my app live, redeploy, set up auto-deploy, connect my GitHub repo, add environment variables, my app needs a database, deploy my WordPress plugin or theme. Don't use for: deploying to a VPS (use deploy-to-vps), other hosting providers, or local-only builds and coding with no deploy."
 ---
 
 # Deploy to hosting
 
-Ship a project that already exists — on disk or in a Git repository — to a Hostinger website. Building a new site from a prompt (design, store, blog) is the `hostinger-headless` skill; this one takes code as it is.
+Ship a project that already exists — on disk or in a Git repository — to a Hostinger website. Building a new site from a prompt (design, store, blog) is a different job; this one takes code as it is.
 
 ## Pick the path first
 
@@ -25,7 +25,7 @@ Ship a project that already exists — on disk or in a Git repository — to a H
 
 ## 0. If you can run commands: the Hostinger CLI
 
-`hostinger up` does steps 1 to 3 in one call and is the shortest path when you can run commands: install the `hostinger` CLI if it is missing (`brew install hostinger/tap/hostinger` on macOS and Linux; other ways are in the CLI's install guide, https://github.com/hostinger/api-cli#installation) and sign in with `hostinger auth login`, or ask the user to. Prefer it to uploading files yourself: it finds or creates the website, detects the type, packs the directory (honouring `.gitignore`; skipping `node_modules`, `.git`, `.env` files, credentials and private keys, and listing symlinks it does not follow), uploads, deploys or builds, waits for the build and links the directory in `.hostinger/site.json`, the same file this skill uses. Nothing is asked without a terminal.
+`hostinger up` does steps 1 to 3 in one call and is the shortest path when you can run commands: if the `hostinger` CLI is missing, ask the user before installing it (`brew install hostinger/tap/hostinger` on macOS and Linux; other ways are in the CLI's install guide, https://github.com/hostinger/api-cli#installation) and sign in with `hostinger auth login`, or ask the user to. Prefer it to uploading files yourself: it finds or creates the website, detects the type, packs the directory (honouring `.gitignore`; skipping `node_modules`, `.git`, `.env` files, credentials and private keys, and listing symlinks it does not follow), uploads, deploys or builds, waits for the build and links the directory in `.hostinger/site.json`, the same file this skill uses. Nothing is asked without a terminal.
 
 ```
 hostinger up <dir> --domain <domain> --message "<summary>" --yes --format json     # existing website; --yes only after the user agreed to replace its content
