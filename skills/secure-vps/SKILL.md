@@ -1,6 +1,6 @@
 ---
 name: secure-vps
-description: "Harden a Hostinger VPS (KVM plans) to a baseline: a Hostinger firewall group that only opens the ports in use, SSH keys alongside or instead of password login, the Monarx malware scanner, and a check of the backup status and of the ports reachable from outside. Reads first, proposes each change with what it closes or removes, applies it only after the user agrees, and never locks the user out. Triggers: secure my VPS, lock down my server, harden my VPS, is my VPS safe, close open ports, set up a firewall on my server, disable password login, enable malware scanning, scan my server for malware, are my VPS backups on."
+description: "Harden a Hostinger VPS (KVM plans) to a baseline: a Hostinger firewall group that only opens the ports in use, SSH keys alongside or instead of password login, the Monarx malware scanner, and a check of the backup status and of the ports reachable from outside. Reads first, proposes each change with what it closes or removes, applies it only after the user agrees, and never locks the user out. Triggers: secure my VPS, lock down my server, harden my VPS, is my VPS safe, close open ports, set up a firewall on my server, disable password login, enable malware scanning, scan my server for malware, are my VPS backups on. Don't use for: web hosting plans, servers outside Hostinger, or a server that is down (use troubleshoot-vps)."
 ---
 
 # Secure a VPS
@@ -38,7 +38,7 @@ nc -zv -w 3 IP 21; nc -zv -w 3 IP 22; nc -zv -w 3 IP 25; nc -zv -w 3 IP 80; nc -
 nc -zv -w 3 IP 5432; nc -zv -w 3 IP 6379; nc -zv -w 3 IP 8080; nc -zv -w 3 IP 9200; nc -zv -w 3 IP 11211; nc -zv -w 3 IP 27017
 ```
 
-Run each port as its own `nc`, with the IP written out: a loop or a shell variable makes Claude Code ask for approval every time, and macOS `nc` stops after the first port when given a list. Run the same commands against `192.0.2.1`, a reserved address with no server, first. Any port that answers there is faked by the local network (a VPN or proxy; 80, 443 and 8080 are common), so judge it with `curl` instead. On macOS add `-G 3` to `nc`; without it a port that drops traffic hangs for over a minute.
+Run each port as its own `nc`, with the IP written out: a loop or a shell variable makes some clients ask for approval every time, and macOS `nc` stops after the first port when given a list. Run the same commands against `192.0.2.1`, a reserved address with no server, first. Any port that answers there is faked by the local network (a VPN or proxy; 80, 443 and 8080 are common), so judge it with `curl` instead. On macOS add `-G 3` to `nc`; without it a port that drops traffic hangs for over a minute.
 
 Over SSH, what listens and how SSH is set up:
 

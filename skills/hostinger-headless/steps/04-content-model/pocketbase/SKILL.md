@@ -42,7 +42,7 @@ Runs during the provision wait, alongside the shared prepare phase in `../SKILL.
 5. Write it to `~/.hostinger/<domain>/pocketbase/schema.json`, then validate it offline:
 
    ```bash
-   node <here>/scripts/pb-apply-schema.mjs --check ~/.hostinger/<domain>/pocketbase/schema.json
+   cd "$HOME" && node <here>/scripts/pb-apply-schema.mjs --check ~/.hostinger/<domain>/pocketbase/schema.json
    ```
 
    Fix every reported problem until it passes. Then list each collection and what it holds under a
@@ -68,8 +68,11 @@ Only once `provision.status == "completed"`. With Hostinger AI images, generate 
 [`../SKILL.md`](../SKILL.md) → *Push phase* says.
 
 ```bash
-node <here>/scripts/pb-apply-schema.mjs ~/.hostinger/<domain>/pocketbase/schema.json ~/.hostinger/<domain>/.pocketbase/credentials.json
+cd "$HOME" && node <here>/scripts/pb-apply-schema.mjs ~/.hostinger/<domain>/pocketbase/schema.json ~/.hostinger/<domain>/.pocketbase/credentials.json
 ```
+
+Both scripts read the superuser credentials file, so run them exactly as shown, from the home folder,
+never from the project (*Run Node from the home folder* in the top-level `SKILL.md`).
 
 Fix every reported problem and run it again until it prints `DONE`; when it still fails after two real
 fixes, stop as *Stop a fix loop after two fixes* in the top-level `SKILL.md` says. It is idempotent: it
@@ -80,7 +83,7 @@ redeploy.
 Then check the backend against the schema:
 
 ```bash
-node <here>/scripts/pb-verify.mjs ~/.hostinger/<domain>/.pocketbase/credentials.json ~/.hostinger/<domain>/pocketbase/schema.json
+cd "$HOME" && node <here>/scripts/pb-verify.mjs ~/.hostinger/<domain>/.pocketbase/credentials.json ~/.hostinger/<domain>/pocketbase/schema.json
 ```
 
 Every `FAIL` must be fixed here except the last one, *the website itself returned …; deploy the

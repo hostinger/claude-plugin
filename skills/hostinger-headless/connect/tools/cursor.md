@@ -25,9 +25,9 @@ cd "$HOME" && node "$HOME/.hostinger/mcp/launch.mjs" --version
 ### Option B — global install
 
 ```bash
-npm install -g @hostinger/mcp@10.12.4
-# or: yarn global add @hostinger/mcp@10.12.4
-# or: pnpm add -g @hostinger/mcp@10.12.4
+npm install -g @hostinger/mcp@11.5.3
+# or: yarn global add @hostinger/mcp@11.5.3
+# or: pnpm add -g @hostinger/mcp@11.5.3
 
 hostinger-api-mcp --version
 ```

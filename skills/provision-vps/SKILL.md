@@ -1,6 +1,6 @@
 ---
 name: provision-vps
-description: "Set up a Hostinger VPS (KVM plans) or reinstall an existing one: picks the plan and billing term from the catalog, the location and the Linux template, shows the plan, price, renewal price and location and sends the user to hPanel to buy it, sets up a server waiting for setup, polls until it is running, adds the user's SSH key, applies a firewall and hands over a reachable root@ip. Triggers: create a new VPS, buy a server on Hostinger, which VPS plan should I get, set up a VPS with Ubuntu and Docker, my VPS says waiting for setup, reinstall my VPS, change the OS of my server, start over on a clean server."
+description: "Set up a Hostinger VPS (KVM plans) or reinstall an existing one: picks the plan and billing term from the catalog, the location and the Linux template, shows the plan, price, renewal price and location and sends the user to hPanel to buy it, sets up a server waiting for setup, polls until it is running, adds the user's SSH key, applies a firewall and hands over a reachable root@ip. Triggers: create a new VPS, buy a server on Hostinger, which VPS plan should I get, set up a VPS with Ubuntu and Docker, my VPS says waiting for setup, reinstall my VPS, change the OS of my server, start over on a clean server. Don't use for: Shared, Cloud or Agency web hosting plans, servers at other providers, or deploying an app to a running VPS (use deploy-to-vps)."
 ---
 
 # Provision a VPS

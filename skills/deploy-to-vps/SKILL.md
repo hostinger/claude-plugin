@@ -1,6 +1,6 @@
 ---
 name: deploy-to-vps
-description: "Deploy an existing project to a Hostinger VPS (KVM plans): sets up SSH key access, applies a Hostinger firewall group, runs Docker Compose projects through the Docker Manager where the server has it, or over SSH on any server, points a domain at the server, takes a snapshot before risky changes and verifies the result from outside. Triggers: deploy this to my VPS, run this docker-compose on my Hostinger server, put my app on the server, set up nginx and SSL on my VPS, point my domain to my VPS, redeploy on the VPS, add my SSH key to the VPS."
+description: "Deploy an existing project to a Hostinger VPS (KVM plans): sets up SSH key access, applies a Hostinger firewall group, runs Docker Compose projects through the Docker Manager where the server has it, or over SSH on any server, points a domain at the server, takes a snapshot before risky changes and verifies the result from outside. Triggers: deploy this to my VPS, run this docker-compose on my Hostinger server, put my app on the server, set up nginx and SSL on my VPS, point my domain to my VPS, redeploy on the VPS, add my SSH key to the VPS. Don't use for: Shared, Cloud or Agency web hosting (use deploy-to-hosting), servers outside Hostinger, or local-only Docker work."
 ---
 
 # Deploy to VPS
@@ -30,7 +30,7 @@ The public API cannot run a command on the server. Packages, services, web serve
 
 Fresh templates log in as `root` with the root password set at setup; keys are optional. Skip this step when `ssh -o BatchMode=yes root@IP true` already succeeds.
 
-1. Find or create a local key: `~/.ssh/id_ed25519.pub`, else `ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 -C hostinger-agent`.
+1. Find or create a local key: `~/.ssh/id_ed25519.pub`, else ask the user before creating one. Without a passphrase, run `ssh-keygen -t ed25519 -N "" -f ~/.ssh/id_ed25519 -C hostinger-agent` once they agree. With one, have them run `ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 -C hostinger-agent` in their own terminal, then `ssh-add ~/.ssh/id_ed25519` (`ssh-add --apple-use-keychain` on macOS) so the later `BatchMode=yes` steps can use it.
 2. `vps_ssh-keys_add-virtual-machine` with `keys: ["<contents of the .pub file>"]`. The key is written to `root`'s `authorized_keys` by the guest agent; check it with `vps_ssh-keys_list-virtual-machine`.
 3. `ssh -o StrictHostKeyChecking=accept-new root@IP 'uname -a'`. If it is refused straight after adding the key, wait a minute and try again before changing anything else.
 
@@ -81,7 +81,6 @@ This is ordinary Linux administration on the user's own server; say what will be
 ## 6. Point a domain at the server
 
 - Domain on Hostinger DNS: `dns_records_list` first, and look at `A`, `AAAA` and `CNAME` for the name. With no `A` record for it, `dns_records_add` with `name: "@"` (or the subdomain), `type: "A"`, `content: "<ipv4>"`, `ttl: 300`. When an `A` record already points elsewhere, name it to the user, then `dns_records_update-one` with its current IP as `content` and the server's IP as `new_content`. Several `A` values share traffic: replace one that way and, after the user agrees, remove the others with `dns_records_delete` and their `content`. An `AAAA` pointing elsewhere sends IPv6 visitors there: point it at the server's IPv6 with `dns_records_update-one`, or remove it once the user agrees. A `CNAME` on the name blocks an `A` there (422): ask the user, then delete the `CNAME` (with `content`) and add the `A`. `ttl` sets the TTL of every value of that name and type; leave it out to keep it.
-- If the server has no `dns_records_add` (an older install), use `dns_records_update` with `overwrite: false`, only the new value and the name exactly as `dns_records_list` shows it.
 - Domain elsewhere: give the user the A record to create.
 - Reverse DNS when the server sends mail: `vps_ptr_create` with `ipAddressId` from `ipv4[0].id` and `domain`. `vps_virtual-machines_set-hostname` does not change the PTR.
 - `dig +short A <domain>` must return the IP before requesting a certificate.

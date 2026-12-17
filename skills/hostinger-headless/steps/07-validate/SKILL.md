@@ -79,7 +79,7 @@ doesn't block the deploy: deploy the last working pair, log one event for all of
 ([`../09-done/SKILL.md`](../09-done/SKILL.md)):
 
 ```bash
-node <skill>/run-log.mjs <domain> event issue '{"stage":"validate","symptom":"npm audit: <n> high/critical advisories left","cause":"<package>@<version> <advisory ID>: no fix through an upgrade | upgrade breaks the build; …","severity":"high","resolved":false}'
+cd "$HOME" && node <skill>/run-log.mjs <domain> event issue '{"stage":"validate","symptom":"npm audit: <n> high/critical advisories left","cause":"<package>@<version> <advisory ID>: no fix through an upgrade | upgrade breaks the build; …","severity":"high","resolved":false}'
 ```
 
 **Re-check after the rebuild.** When item 3 or 4 changed `package-lock.json` and kept it, the site now

@@ -1,6 +1,6 @@
 ---
 name: edit-website-files
-description: "Read, search and change the files of a website on Hostinger Shared or Cloud hosting, and run commands on its server, through the hosted Hostinger MCP server (mcp.hostinger.com). Finds the file before reading it, changes only what the user asked for, keeps secrets out of the conversation and asks before turning SSH on. Triggers: show my site's files, where is X set on my site, edit my .htaccess, change a line in my theme, fix this file on my site, run composer, wp-cli or artisan on my site, what is taking up space on my hosting."
+description: "Read, search and change the files of a website on Hostinger Shared or Cloud hosting, and run commands on its server, through the hosted Hostinger MCP server (mcp.hostinger.com). Finds the file before reading it, changes only what the user asked for, keeps secrets out of the conversation and asks before turning SSH on. Triggers: show my site's files, where is X set on my site, edit my .htaccess, change a line in my theme, fix this file on my site, run composer, wp-cli or artisan on my site, what is taking up space on my hosting. Don't use for: editing the local project (edit it directly), VPS servers, or sites hosted outside Hostinger."
 ---
 
 # Edit website files

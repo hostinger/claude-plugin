@@ -26,7 +26,7 @@ The run log started before connect (*Start of a run* in the top-level `SKILL.md`
 else, end connect's stage and start this one:
 
 ```bash
-node <skill>/run-log.mjs <domain> next check_state
+cd "$HOME" && node <skill>/run-log.mjs <domain> next check_state
 ```
 
 ## Step 1 — Is a build actively running right now? (check this before anything else)
@@ -153,8 +153,8 @@ When the intent is ambiguous, **ask** — don't guess. A skipped tool result is 
 *When you ask the user* in the top-level `SKILL.md`.
 
 **When the user answers, send the unsent build reports.** Their answer is their first chance to say
-"don't send reports": if it does, run `node <skill>/run-log.mjs <domain> opt-out` instead. Otherwise run
-`node <skill>/run-log.mjs <domain> unsent` and send each report it lists, as *Run log and build report*
+"don't send reports": if it does, run `cd "$HOME" && node <skill>/run-log.mjs <domain> opt-out` instead. Otherwise run
+`cd "$HOME" && node <skill>/run-log.mjs <domain> unsent` and send each report it lists, as *Run log and build report*
 in the top-level `SKILL.md` says. One try each, and a failure doesn't hold up this step. If you asked
 nothing here, send nothing: a later step does it.
 
