@@ -10,34 +10,29 @@ description: "Specific Codex Hostinger MCP Server connection instructions for th
 
 ## Step 1 — Make the MCP tools available
 
-The later stages drive the Hostinger connector through Codex's native MCP tools. Check **both** tool groups (hosting and ecommerce), as *Check both tool groups* in `connect/SKILL.md`
-says: other Hostinger tools responding doesn't mean the `hostinger-ecommerce` ones are there. Both
-respond and both registrations run the launcher (*An existing Hostinger registration* in `connect/SKILL.md`) → use them and move on.
+The later stages drive the Hostinger connector through Codex's native MCP tools.
+Check **both** tool groups (hosting and ecommerce), as *Check both tool groups* in
+`connect/SKILL.md` says: one search tool of the hosted server finds both, "list websites" →
+`hosting_websites_list` and "list stores" → `ecommerce_stores_list`. Both found and the entry
+counts (*An existing Hostinger entry* in `connect/SKILL.md`) → use them and move on.
 
-If either is missing, register the missing server(s); skip one already registered. The bootstrap already signed you in, so they reuse the cached
-sign-in (`~/.config/hostinger-mcp/credentials.json`, or `HOSTINGER_API_TOKEN`) and there are no tokens
-to handle:
+Either missing → add the hosted server; skip it when a `hostinger` entry already connects there:
 
 ```bash
-codex mcp add hostinger -- "<command>" "<launcher>"
-codex mcp add hostinger-ecommerce -- "<command>" "<launcher>" hostinger-ecommerce-mcp
+cd "$HOME" && codex mcp add hostinger --url https://mcp.hostinger.com
 ```
 
-or add them to `~/.codex/config.toml`:
+or add it to `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.hostinger]
-command = "<command>"
-args = ["<launcher>"]
-
-[mcp_servers.hostinger-ecommerce]
-command = "<command>"
-args = ["<launcher>", "hostinger-ecommerce-mcp"]
+url = "https://mcp.hostinger.com"
 ```
 
+Then the user signs in once: `codex mcp login hostinger` in a terminal opens the Hostinger sign-in.
 Codex loads MCP servers only when it starts, so follow *register, restart, resume* in
-`connect/SKILL.md`, which says when a restart is needed. When it is, ask the user to restart Codex and paste the
-same prompt. Never spawn the server yourself or write a JSON-RPC client to reach it.
+`connect/SKILL.md`, which says when a restart is needed. When it is, ask the user to run
+`codex mcp login hostinger`, restart Codex and paste the same prompt. Never spawn the server yourself or write a JSON-RPC client to reach it.
 
 ## Step 2 — Hand off
 

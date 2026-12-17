@@ -1,6 +1,6 @@
 ---
 name: headless-step-provision-ecommerce
-description: "Provision a Hostinger Ecommerce backend for the Hostinger Headless flow: ensure the hostinger-ecommerce MCP is connected, create the headless website (frontend host) and a Hostinger Ecommerce STORE with a custom (headless) sales channel, set shipping + payment, and record it all in site.json."
+description: "Provision a Hostinger Ecommerce backend for the Hostinger Headless flow: ensure the connector's ecommerce tools are in the session, create the headless website (frontend host) and a Hostinger Ecommerce STORE with a custom (headless) sales channel, set shipping + payment, and record it all in site.json."
 ---
 
 # headless-step-provision-ecommerce
@@ -15,18 +15,12 @@ Provision a **Hostinger Ecommerce** backend for `<domain>` and prove it is ready
 
 **Out:** `site.json` (store id, custom sales channel id, URLs).
 
-> ## ⚠️ Prerequisite: the `hostinger-ecommerce` MCP server must be connected
-> Store management is **not** in the `hosting`/`wordpress` MCP groups — it's the separate
-> **`hostinger-ecommerce`** group (`ecommerce_*` ops, OAuth-backed, no API token needed). Connect
-> registers it when it's missing, but runs before refine, so on a new run it doesn't restart for it:
-> here the server is often registered but its tools aren't loaded yet. If the ecommerce search finds
-> nothing, check the registration as connect Phase 3 does and register it only if it isn't there. The
-> command for each tool is in its `connect/tools/<tool>.md`; for Claude Code:
-> ```bash
-> claude mcp add hostinger-ecommerce --scope user -- "<command>" "<launcher>" hostinger-ecommerce-mcp
-> ```
-> (Or enable the **Ecommerce** MCP in the Hostinger Connector.) Either way, already registered or just
-> added, its tools only load after a restart, so pause the run with *register, restart, resume* from
+> ## ⚠️ Prerequisite: the ecommerce tools must be in this session
+> Store management is the `ecommerce_*` group of the hosted Hostinger server (OAuth-backed, no API
+> token needed), next to the `hosting` and `wordpress` groups. Connect checks it, but runs before
+> refine, so on a new run it doesn't restart for it: an older setup may still lack the group here. If
+> the ecommerce search finds nothing, connect the hosted server as connect Phase 3 and your tool's
+> `connect/tools/<tool>.md` say, then pause the run with *register, restart, resume* from
 > `connect/SKILL.md`: save state, ask the user to restart the tool and paste the same prompt, and end
 > your turn. Check-state then resumes at the stage that paused. Never spawn the server yourself or
 > write a JSON-RPC client to reach it.
@@ -35,8 +29,8 @@ Provision a **Hostinger Ecommerce** backend for `<domain>` and prove it is ready
 > `ecommerce_stores_list` — before proceeding.
 > The authoritative, always-current build guide is `ecommerce_miscellaneous_custom-storefront-setup-instructions` — read it once per build.
 
-All website-lifecycle calls go through the `hosting` connector (its `execute-*` tools); all store calls through the
-`hostinger-ecommerce` MCP.
+All website-lifecycle and store calls go through the Hostinger connector (its `execute-*` tools): the `hosting`
+and `ecommerce` groups of the same server.
 
 ## Step 1 — The headless website (frontend host)
 

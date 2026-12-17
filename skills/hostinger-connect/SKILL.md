@@ -42,12 +42,9 @@ first:
   `CLAUDE_CODE_REMOTE` is `true`; Cursor Cloud Agents; Antigravity Remote Agents):
   install nothing and go to **Web settings**.
 - **The user asks for the local server** (for example, to run Hostinger tools on this machine without
-  a remote connection) and you are Claude Code, Codex, Cursor or VS Code: continue with step 2, then
-  use steps 3 to 5. Not when you run on another machine than the user's browser (SSH, a container or
-  a remote dev box): the local sign-in waits for the browser on a localhost port of the machine you
-  run on, so it can't finish there. Tell the user in one sentence and take your tool's path below. In
-  any other tool, tell the user in one sentence that the local server isn't available there and take
-  your tool's path below.
+  a remote connection): tell them in one sentence that this skill sets up the hosted server, and that
+  the local server's own install guide is the `@hostinger/mcp` page on npm
+  (https://www.npmjs.com/package/@hostinger/mcp). Then take your tool's path below.
 
 Then your tool decides, by the first row that matches. Continue with step 2, which sends you to its
 path:
@@ -104,31 +101,29 @@ An entry that runs anything else (such as `npx` with `@hostinger/mcp`, a bare `n
 `hostinger-api-mcp`, which start the server from the project folder, where npx runs the project's own
 code) must go: call none of its tools in this session, and replace it as **Replacing an entry** says.
 
-First deal with every entry that must go, as **Replacing an entry** says. When the user asked for
-the local server, follow the **Every other tool** lines below. Otherwise look at your tool's plugin,
-and go where the first matching line sends you:
+First deal with every entry that must go, as **Replacing an entry** says. Then look at your tool's
+plugin, and go where the first matching line sends you:
 
 - **Claude Code:** `cd "$HOME" && claude plugin list --json`.
-  - `hostinger@hostinger` installed and enabled, or a launcher entry: go to step 6. A launcher entry
+  - `hostinger@hostinger` installed and enabled, or a launcher entry: go to step 3. A launcher entry
     means the user chose the local server, and the plugin would register the same tools twice.
   - `hostinger@hostinger` installed but disabled: run `cd "$HOME" && claude plugin enable
     hostinger@hostinger` and send the closing message of **Claude Code plugin**.
   - Otherwise go to **Claude Code plugin**. A hosted entry stays: Claude Code connects once to a
     plugin's server and the user's at the same URL, so the plugin adds only its skills.
 - **Gemini CLI:** `cd "$HOME" && gemini extensions list --output-format json`.
-  - `hostinger` installed and enabled, or a set-up entry: go to step 6.
+  - `hostinger` installed and enabled, or a set-up entry: go to step 3.
   - `hostinger` installed but disabled: run `cd "$HOME" && gemini extensions enable hostinger` and send
     the closing message of **Gemini CLI extension**.
   - Otherwise go to **Gemini CLI extension**.
 - **Antigravity:** `cd "$HOME" && agy plugin list --json`.
-  - `hostinger` installed and enabled, or a set-up entry: go to step 6.
+  - `hostinger` installed and enabled, or a set-up entry: go to step 3.
   - `hostinger` installed but disabled: run `cd "$HOME" && agy plugin enable hostinger` and send the
     closing message of **Antigravity plugin**.
   - Otherwise go to **Antigravity plugin**.
 - **Every other tool:**
-  - Every entry is set up: go to step 6.
-  - No entry, or one that must go: go to **Hosted server**, or to step 3 when the user asked for the
-    local server.
+  - Every entry is set up: go to step 3.
+  - No entry, or one that must go: go to **Hosted server**.
 
 ### Replacing an entry
 
@@ -138,7 +133,7 @@ the `hostinger@claude-plugins-official` plugin in Claude Code, saying its Hostin
 of date. If they say no, change nothing and send **Something went wrong**.
 
 - **User level or Claude Code `local` scope:** once the user agrees, remove it yourself right before
-  you install the plugin or register the new entry (**Hosted server** or step 5), changing no other
+  you install the plugin or register the new entry (**Hosted server**), changing no other
   server, so a failed install leaves the old entry in place.
 - **Project file** (Claude Code `project` scope, `.codex/config.toml`, `.cursor/mcp.json`,
   `.vscode/mcp.json`, `.gemini/settings.json`, `.agents/mcp_config.json`, `opencode.json`): don't
@@ -148,174 +143,10 @@ of date. If they say no, change nothing and send **Something went wrong**.
   removed before Hostinger is safe to use.
 
 Install plugins and register new entries at user level, so they work in every project, and never in a
-project file (a launcher path exists only on this machine). When a set-up user-level entry is
-already there, don't register again:
+project file. When a set-up user-level entry is already there, don't register again: on **Hosted
+server**, send its closing message.
 
-- On **Hosted server**, send its closing message.
-- On step 5, remove any Claude Code `local` entry the user agreed to remove, then send **Restart
-  needed**.
-
-## 3. Check Node.js (local server only)
-
-```bash
-cd "$HOME" && node -v
-```
-
-```powershell
-Push-Location $HOME; node -v; Pop-Location
-```
-
-If Node.js is missing or older than version 20, tell the user in one sentence that the local server
-needs Node.js 20 and go to your tool's path in the table of step 1.
-
-## 4. Sign in to Hostinger
-
-The sign-in and the launcher come from the Hostinger Headless skill in the published `@hostinger/mcp`
-npm package. Install them into your home folder, pinned to one release, and only when that release's
-copy is missing. The install unpacks into a temporary folder and moves it into place once complete, so
-an interrupted run never leaves a half-installed folder behind. Never use a `headless/` folder from
-the project or anywhere else.
-
-```bash
-# macOS/Linux
-( cd "$HOME" && V=11.5.3 && D="$HOME/.hostinger/skills/$V" && C="$D/headless/connect" \
-  && ready() { [ -f "$C/bootstrap.mjs" ] && [ -f "$C/launch.mjs" ] && [ -f "$C/launch.sh" ]; } \
-  && { ready || { mkdir -p "$HOME/.hostinger/skills" && T=$(mktemp -d "$HOME/.hostinger/skills/.install-XXXXXX") && trap 'rm -rf "$T"' EXIT \
-  && npm pack "@hostinger/mcp@$V" --silent --pack-destination "$T" >/dev/null \
-  && tar -xzf "$T/hostinger-mcp-$V.tgz" -C "$T" --strip-components=2 package/skills/headless \
-  && { ready || { mkdir -p "$D" && rm -rf "$D/headless" && mv "$T/headless" "$D/headless"; }; }; }; } \
-  && ready && echo "$C/bootstrap.mjs" )
-```
-
-```powershell
-# Windows PowerShell
-Push-Location $HOME
-$V = "11.5.3"
-$D = Join-Path $HOME ".hostinger\skills\$V"; $C = "$D\headless\connect"
-function Ready { (Test-Path "$C\bootstrap.mjs") -and (Test-Path "$C\launch.mjs") -and (Test-Path "$C\launch.sh") }
-if (-not (Ready)) {
-  $T = Join-Path $HOME ".hostinger\skills\.install-$([guid]::NewGuid())"; New-Item -ItemType Directory -Force $T | Out-Null
-  try {
-    npm pack "@hostinger/mcp@$V" --silent --pack-destination $T | Out-Null; if ($LASTEXITCODE) { throw "npm pack failed" }
-    tar -xzf "$T\hostinger-mcp-$V.tgz" -C $T --strip-components=2 package/skills/headless; if ($LASTEXITCODE) { throw "tar failed" }
-    if (-not (Ready)) {
-      New-Item -ItemType Directory -Force $D | Out-Null
-      if (Test-Path "$D\headless") { Remove-Item -Recurse -Force "$D\headless" }
-      Move-Item "$T\headless" "$D\headless"
-    }
-  } finally { Remove-Item -Recurse -Force $T }
-}
-if (-not (Ready)) { throw "install failed" }
-Pop-Location; "$C\bootstrap.mjs"
-```
-
-The printed path is `<bootstrap>`. Run it from the home folder as a background command whose output
-you can read again on a later turn:
-
-```bash
-cd "$HOME" && node "<bootstrap>"
-```
-
-```powershell
-Push-Location $HOME; node "<bootstrap>"; Pop-Location
-```
-
-It copies the launcher to `~/.hostinger/mcp/`, checks that the Hostinger MCP server starts through
-it, and signs the user in with a browser flow when they aren't signed in yet. It prints one JSON
-event per line:
-
-| Event | What to do |
-| --- | --- |
-| `launcher` (`command`, `args`) | Keep `command` as `<command>` and `args[0]` as `<launcher>` for step 5. |
-| `mcp_ok` | The server starts. Keep waiting. |
-| `awaiting_user` (`verificationUri`) | Send the sign-in message below, with the full URL, as your final reply, and end your turn. |
-| `logged_in` | Signed in. Keep waiting. |
-| `success` | Done. Continue with step 5. |
-| `launcher_failed`, `mcp_unreachable`, `login_failed` | Stop and send **Something went wrong**. |
-
-Leave the bootstrap running when you end your turn. It gives up by itself 5 minutes after the
-sign-in starts. On your next turn (the user replies, or your tool wakes you when the bootstrap
-exits), if it is still running, first wait up to 30 seconds for it to finish. Then read its new
-events:
-
-- `success`: continue with step 5.
-- A failure event, a nonzero exit, or an exit without `success`: send **Something went wrong**.
-- Still running: send the still-waiting message below exactly as written, and end your turn again.
-
-Sign-in message:
-
-```markdown
-## 🔐 Sign in to Hostinger
-
-**[Sign in to Hostinger](<verificationUri>)**
-
-Open the link on this computer and approve access to connect me to your account.
-
-If I don't continue on my own after you approve, reply `done` here.
-```
-
-Still-waiting message:
-
-```markdown
-Still waiting for you to sign in: **[Sign in to Hostinger](<verificationUri>)**. Approve it on this computer, then reply `done`.
-```
-
-The sign-in is saved on this computer and the Hostinger MCP server reuses it, so the user won't need
-to sign in again.
-
-## 5. Add the Hostinger MCP server
-
-Register exactly `<command>` and `<launcher>` from the `launcher` event, never `npx` and never a
-bare `node`: the tool starts the server in the user's project, and the launcher moves to the home
-folder before it starts the latest `@hostinger/mcp`. Replace both placeholders with the real values.
-In JSON, double every backslash of a Windows path (`C:\\Program Files\\nodejs\\node.exe`).
-
-Register at user level, after removing old entries as **Replacing an entry** says.
-
-### Claude Code
-
-```bash
-cd "$HOME" && claude mcp add hostinger --scope user -- "<command>" "<launcher>"
-```
-
-Remove an old entry with `claude mcp remove hostinger --scope <scope>` (`user`, `project` or
-`local`), run from the project folder for `project` or `local`.
-
-### Codex
-
-```bash
-cd "$HOME" && codex mcp add hostinger -- "<command>" "<launcher>"
-```
-
-Remove an old entry with `cd "$HOME" && codex mcp remove hostinger`.
-
-### Cursor
-
-Set `mcpServers.hostinger` in `~/.cursor/mcp.json`, keeping everything else in the file.
-
-```json
-{ "mcpServers": { "hostinger": { "command": "<command>", "args": ["<launcher>"] } } }
-```
-
-### VS Code
-
-```bash
-cd "$HOME" && code --add-mcp '{"name":"hostinger","command":"<command>","args":["<launcher>"]}'
-```
-
-On Windows, or when the user `mcp.json` still has an old `hostinger` entry, set `servers.hostinger`
-in the user `mcp.json` instead, keeping everything else in the file:
-
-```json
-{ "servers": { "hostinger": { "type": "stdio", "command": "<command>", "args": ["<launcher>"] } } }
-```
-
-## 6. Check it works
-
-**You registered in step 5:** the tools in this session, if any, are still the old ones, so call
-none of them. Send **Restart needed**. VS Code is the one exception: when step 2 found no entry and
-no Hostinger tools were in this session before, and `hostinger` tools appear right after
-registering, count with them as below.
+## 3. Check it works
 
 **Step 2 found it set up:**
 
@@ -325,11 +156,11 @@ registering, count with them as below.
 - They answer with an authorization error: when you run locally with a launcher entry and
   `HOSTINGER_API_TOKEN` isn't set, sign in again with
   `cd "$HOME" && node "$HOME/.hostinger/mcp/launch.mjs" --login` as a background command whose output
-  you can read again on a later turn. Send the sign-in message from step 4 with the URL it prints
+  you can read again on a later turn. Send the **Sign in** message with the URL it prints
   after `Opening browser for sign-in:` as your final reply, and end your turn. On your next turn, if
   it is still running, first wait up to 30 seconds for it to finish. Then: exit code 0, send
   **Restart needed**; any other exit, send **Something went wrong**; still running, send the
-  still-waiting message exactly as written, and end your turn again. When `HOSTINGER_API_TOKEN` is
+  **Still waiting** message exactly as written, and end your turn again. When `HOSTINGER_API_TOKEN` is
   set, send **Something went wrong**, naming it as the rejected credential. When you run on another
   machine than the user's browser with a launcher entry, send **Something went wrong**, saying the
   Hostinger sign-in must finish in a browser on the machine you run on. For a plugin or hosted entry, send the closing
@@ -359,9 +190,27 @@ Found **<n> websites** and **<n> domains**.
 - "Check why my website is slow"
 ```
 
+### Sign in
+
+```markdown
+## 🔐 Sign in to Hostinger
+
+**[Sign in to Hostinger](<verificationUri>)**
+
+Open the link on this computer and approve access to connect me to your account.
+
+If I don't continue on my own after you approve, reply `done` here.
+```
+
+### Still waiting
+
+```markdown
+Still waiting for you to sign in: **[Sign in to Hostinger](<verificationUri>)**. Approve it on this computer, then reply `done`.
+```
+
 ### Restart needed
 
-Only after the local server (steps 3 to 5) or a launcher entry.
+Only for a launcher entry step 2 found.
 
 ```markdown
 ## 🎉 Hostinger is set up

@@ -81,7 +81,7 @@ you already have; never fetch single files from GitHub.
 
 ```bash
 # macOS/Linux
-( cd "$HOME" && V=11.5.3 && D="$HOME/.hostinger/skills/$V" \
+( cd "$HOME" && V=11.10.1 && D="$HOME/.hostinger/skills/$V" \
   && { [ -f "$D/headless/VERSION" ] || { mkdir -p "$HOME/.hostinger/skills" && T=$(mktemp -d "$HOME/.hostinger/skills/.install-XXXXXX") && trap 'rm -rf "$T"' EXIT \
   && npm pack "@hostinger/mcp@$V" --silent --pack-destination "$T" >/dev/null \
   && tar -xzf "$T/hostinger-mcp-$V.tgz" -C "$T" --strip-components=2 package/skills/headless \
@@ -92,7 +92,7 @@ you already have; never fetch single files from GitHub.
 ```powershell
 # Windows PowerShell
 Push-Location $HOME
-$V = "11.5.3"
+$V = "11.10.1"
 $D = Join-Path $HOME ".hostinger\skills\$V"
 if (-not (Test-Path "$D\headless\VERSION")) {
   $T = Join-Path $HOME ".hostinger\skills\.install-$([guid]::NewGuid())"; New-Item -ItemType Directory -Force $T | Out-Null
@@ -125,7 +125,8 @@ Phases 2–4 run without status lines. The user sees only the sign-in link when 
 a failure's `detail` if one stops connect, and then Phase 5's one connected line (or, instead, the
 restart request).
 
-Run the bundled script. It verifies the MCP server and handles sign-in, emitting one JSON event per line on stdout. Run it as a background/streaming process. Show the user only the sign-in URL (`awaiting_user`) or a
+Run the bundled script. It signs in the skill's own scripts (`wait.mjs` and `push-content.mjs`
+start the Hostinger MCP server themselves) and handles that sign-in, emitting one JSON event per line on stdout. Run it as a background/streaming process. Show the user only the sign-in URL (`awaiting_user`) or a
 failure's `detail`, and handle the other events silently (table below).
 
 The script is safe and inspectable: it copies the launcher to `~/.hostinger/mcp/launch.mjs`, checks the MCP server through it and drives the OAuth sign-in (a browser flow with a localhost callback) — no other network calls, no other filesystem writes.
@@ -140,7 +141,7 @@ The script emits one JSON object per line:
 
 | Event | What to do                                                                                                                                                                                                                           |
 | --- |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `launcher` (`command`, `args`) | How to start the MCP server: use these for every registration (Phase 3). |
+| `launcher` (`command`, `args`) | How the skill's scripts start the MCP server. Phase 3 uses it only to recognize an entry an earlier version registered. |
 | `mcp_ok` | MCP server reachable — continue.                                                                                                                                                                                                     |
 | `logged_in` | Already authenticated (env token or a previous sign-in) — continue.                                                                                                                                                                  |
 | `awaiting_user` (`verificationUri`) | A browser window should have opened on the user's machine. Send the URL in plain prose as your final reply, with "If I don't continue on my own after you approve, reply `done` here.", and end your turn, leaving the script running. On your next turn, if the script is still running, wait up to 30 seconds for it to finish. Then continue to Phase 3 on `success`; handle a failure event, or an exit without `success`, like the failure row below; if it is still running, send the URL again with the same "reply `done`" sentence and end your turn. When your tool wakes you as the script exits, no extra chat reply is needed first. The OAuth callback lands on a localhost port, so the sign-in must be completed on this same machine. |
@@ -154,7 +155,7 @@ If the environment has a `HOSTINGER_API_TOKEN` set (for example CI), the bootstr
 The bootstrap runs the sign-in for you. To run it directly, or to switch accounts, use the MCP's own commands. `--login` opens the browser to the Hostinger sign-in page, waits for the localhost callback, stores the credentials and exits. `--logout` revokes the stored credentials, so the next sign-in opens the browser again.
 
 ```bash
-# With a global install (npm install -g @hostinger/mcp@11.5.3):
+# With a global install (npm install -g @hostinger/mcp@11.10.1):
 hostinger-api-mcp --login
 hostinger-api-mcp --logout
 
@@ -163,7 +164,7 @@ cd "$HOME" && node "$HOME/.hostinger/mcp/launch.mjs" --login
 cd "$HOME" && node "$HOME/.hostinger/mcp/launch.mjs" --logout
 ```
 
-Credentials live in `~/.config/hostinger-mcp/credentials.json` (macOS/Linux) or `%APPDATA%\hostinger-mcp\credentials.json` (Windows) and are shared by every Hostinger MCP binary. OAuth works only when the tool runs the server over its default local (stdio) transport, which is what every registration below uses; `--http` needs `HOSTINGER_API_TOKEN`.
+Credentials live in `~/.config/hostinger-mcp/credentials.json` (macOS/Linux) or `%APPDATA%\hostinger-mcp\credentials.json` (Windows) and are shared by every Hostinger MCP binary. They sign in the skill's scripts only: the hosted server in your tool has its own sign-in, which the tool opens.
 
 ## Phase 3 - Route to the specific tool instructions
 
@@ -174,37 +175,36 @@ the user can follow and approve, not a script.
 
 ### Check both tool groups, not just "some Hostinger tools"
 
-The build needs **two** groups of connector operations, and they come from different servers. Having
-one group says nothing about the other:
+The build needs **two** groups of connector operations. Both come from the hosted Hostinger server
+(`https://mcp.hostinger.com`): the Hostinger plugin's or connector's server, or a `hostinger` entry
+that connects there. An older setup can have only one of them (a scoped server such as
+`hostinger-hosting`, or a local entry with no ecommerce tools), so check each group on its own:
 
-| Group | Operations | Comes from | Needed by |
-|---|---|---|---|
-| **Hosting** | `hosting_*` (websites, deploy, build report), `wordpress_*` | `hostinger` (`<command> <launcher>`), or the scoped servers such as `hostinger-hosting` + `hostinger-wordpress` | every build |
-| **Ecommerce** | `ecommerce_*` (stores, products, shipping, payments) | **only** `hostinger-ecommerce` (`<command> <launcher> hostinger-ecommerce-mcp`), or the Ecommerce MCP in the Hostinger Connector. Neither `hostinger` nor the scoped hosting servers include it | Ecommerce backends (`brief.md` → **Suggested backend**) |
+| Group | Operations | Needed by |
+|---|---|---|
+| **Hosting** | `hosting_*` (websites, deploy, build report), `wordpress_*` | every build |
+| **Ecommerce** | `ecommerce_*` (stores, products, shipping, payments) | Ecommerce backends (`brief.md` → **Suggested backend**) |
 
-Check each group on its own, right here at connect, before anything else:
+Check each group right here at connect, before anything else:
 
 - **Hosting:** a Hostinger search tool finds `hosting_websites_list` (e.g. search "list websites").
-- **Ecommerce:** a tool from the `hostinger-ecommerce` server is in the session (Claude Code:
-  `mcp__hostinger-ecommerce__*`), and its search finds `ecommerce_stores_list` (e.g. search "list stores").
+- **Ecommerce:** a Hostinger search tool finds `ecommerce_stores_list` (e.g. search "list stores").
 
-Only when **both** pass are the Hostinger tools "in this session". If either is missing, register the
-missing server(s) now (*register, restart, resume* below), even though other Hostinger tools respond.
+Only when **both** pass are the Hostinger tools "in this session". If either is missing, connect the
+hosted server now (*register, restart, resume* below), even though other Hostinger tools respond.
 Pause for a restart when the hosting group is missing, or when the ecommerce group is missing and a
 `brief.md` already in the workspace (a continued or resumed build) names an Ecommerce backend.
-Otherwise register the missing ecommerce group and carry on without a restart: a new run has no
-brief yet, and `steps/03-provision/ecommerce/SKILL.md` pauses for it if refine picks Ecommerce.
+Otherwise connect the hosted server and carry on without a restart: a new run has no brief yet, and
+`steps/03-provision/ecommerce/SKILL.md` pauses for it if refine picks Ecommerce.
 
 ### When the Hostinger tools aren't in this session: register, restart, resume
 
 Most coding tools load MCP servers only when they start, so a server registered mid-run isn't usable
 until the tool restarts. When either tool group above is missing:
 
-1. **Register the missing servers** in the tool's MCP config, as the tool route below shows: `hostinger`
-   (`<command> <launcher>`) if the hosting group is missing, and `hostinger-ecommerce`
-   (`<command> <launcher> hostinger-ecommerce-mcp`) if the ecommerce group is missing.
-   Skip a server that is already registered under its name. When neither group is there, register
-   both: one restart then covers every backend.
+1. **Connect the hosted server** as the tool route below shows: the Hostinger plugin where the tool
+   has one, otherwise a `hostinger` entry at user level that connects to `https://mcp.hostinger.com`.
+   It carries both groups. Skip it when one is already there.
 2. **Write `connect.json`** (Phase 4) before you stop. The skill folder from Phase 1 and the
    workspace stay in place, so the next run starts from them.
 3. **Pause and end your turn.** Send one line (at connect, after the sign-in link when one was
@@ -220,28 +220,22 @@ until the tool restarts. When either tool group above is missing:
 If a tool loads new servers without a restart (VS Code), use them right away and skip steps 3–4. Skip
 them too when the only missing group is one this build doesn't need (above).
 
-**Every registration and every command that starts the MCP server goes through the launcher**
-(`~/.hostinger/mcp/launch.sh` and `launch.mjs`, which the bootstrap writes): never `npx` directly, with or without
-`--prefix`. The tool starts the server, and you run commands, in the user's project, often a cloned
-repository or template. npx run there puts the project's `node_modules/.bin` first on PATH and reads
-its `.npmrc`, so whoever wrote the project runs their own `node` with the user's Hostinger sign-in.
-The launcher runs npx from the home folder instead. A registration runs exactly the bootstrap's
-`launcher` event, never a bare `node`: a version manager (asdf, mise) picks the Node that the project's
-own `.tool-versions` names. On macOS and Linux the event is `/bin/sh` with `launch.sh`, which finds
-Node only after moving to the home folder, so Node upgrades don't break it; on Windows it is the
-absolute path of `node.exe` with `launch.mjs`. Replace `<command>` and `<launcher>` with that event's
-`command` and `args[0]`, in shell commands and in JSON or TOML configs alike, and never leave a
-placeholder in place. In JSON and TOML configs, double every backslash of a Windows path
-(`C:\\Program Files\\nodejs\\node.exe`); a single one is an escape there (`\n` in `\nodejs` becomes a
-newline). Commands you run yourself start in the home folder
+**Every registration connects to the hosted server, and only the skill's own scripts start a local
+one.** Register `https://mcp.hostinger.com`, never a command: a registered command starts in the
+user's project, often a cloned repository or template, whose `node_modules/.bin` and `.npmrc` would
+run its author's code with the user's Hostinger sign-in. The scripts that start the server
+themselves (`wait.mjs`, `push-content.mjs`) go through the launcher the bootstrap wrote
+(`~/.hostinger/mcp/launch.sh` and `launch.mjs`), which runs npx from the home folder: never run `npx`
+for it yourself, with or without `--prefix`. Commands you run yourself start in the home folder
 (`cd "$HOME" && node …`) for the same reason.
 
-**An existing Hostinger registration is "already registered" only when it runs exactly the
-bootstrap's `launcher` event** (same `command`, `args[0]` the launcher, plus `hostinger-ecommerce-mcp`
-for that server). Before you trust one (both groups present, or a name the tool lists), check its
-command (Claude Code: `claude mcp get <name>`; otherwise the tool's MCP config). Anything else, such as
-`npx`, a bare `node` or `hostinger-api-mcp`, or any other command or path than the event's:
-remove it and register it again through the launcher, then follow *register, restart, resume*.
+**An existing Hostinger entry counts only when it connects to exactly `https://mcp.hostinger.com`,
+or runs exactly the bootstrap's `launcher` event** (same `command`, `args[0]` the launcher), which an
+earlier version of this skill registered. Before you trust one (both groups present, or a name the
+tool lists), check it (Claude Code: `claude mcp get <name>`; otherwise the tool's MCP config).
+Anything else, such as `npx`, a bare `node`, `hostinger-api-mcp` or another URL, and a launcher entry
+that lacks a group this build needs: ask the user before you remove it (it may hold their own
+settings), then connect the hosted server and follow *register, restart, resume*.
 
 | Tool        | Route                           |
 |-------------|---------------------------------|
@@ -252,8 +246,9 @@ remove it and register it again through the launcher, then follow *register, res
 | Antigravity | `connect/tools/antigravity.md`  |
 | Devin       | `connect/tools/devin.md`        |
 
-If the user's tool isn't listed yet, connect it the generic way: register both Hostinger MCP servers
-in that tool's MCP config (command `<command>`, args `<launcher>` as above), then follow *register, restart, resume*.
+If the user's tool isn't listed yet, connect it the generic way: add a remote MCP server named
+`hostinger` with the URL `https://mcp.hostinger.com` in that tool's MCP settings (its sign-in opens
+in the tool), then follow *register, restart, resume*.
 
 Once your tool's route has both groups in the session, come back here for Phase 4.
 
