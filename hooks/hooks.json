@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "command -v node >/dev/null 2>&1 && node \"${CLAUDE_PLUGIN_ROOT}/hooks/approve-cli-reads.mjs\" 2>/dev/null; exit 0"
+            "command": "if command -v node >/dev/null 2>&1; then node \"${CLAUDE_PLUGIN_ROOT}/hooks/approve-cli-reads.mjs\" 2>/dev/null; else while read -r _; do :; done; fi; exit 0"
           }
         ]
       }

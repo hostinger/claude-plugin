@@ -288,7 +288,9 @@ describe("the hook process", () => {
     assert.equal(runHook("not json"), "");
   });
 
-  it("exits 0 without Node.js on the PATH", () => {
-    assert.equal(runHook({ tool_name: "Bash", tool_input: { command: "hostinger version" } }, { PATH: "/nonexistent" }), "");
+  it("exits 0 without Node.js on the PATH, reading all of a large input", () => {
+    // A hook that exits without reading stdin makes Claude Code's write fail with EPIPE.
+    const command = `hostinger version # ${"x".repeat(200_000)}`;
+    assert.equal(runHook({ tool_name: "Bash", tool_input: { command } }, { PATH: "/nonexistent" }), "");
   });
 });
