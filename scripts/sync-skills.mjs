@@ -41,6 +41,31 @@ function skillName(skillFile) {
   return match[1];
 }
 
+const LEFT_OUT_SKILLS = new Set(["hostinger-connect"]);
+const KEPT_TOOL_ROUTES = new Set(["claude-code.md"]);
+
+function shipsFile(skill, relative) {
+  const parts = relative.split(path.sep);
+  if (parts[0] === "entry") return false;
+  if (skill === "hostinger-headless" && parts[0] === "connect" && parts[1] === "tools" && parts.length === 3) {
+    return KEPT_TOOL_ROUTES.has(parts[2]);
+  }
+  return true;
+}
+
+const SERVER_SETUP = /mcp add|--add-mcp|mcpServers|mcp_servers|custom connector|Add Your Own|remote (\(HTTP\) )?MCP server/i;
+
+function assertNoServerSetup() {
+  for (const entry of readdirSync(outDir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    const line = readFileSync(file, "utf8").split("\n").find((text) => SERVER_SETUP.test(text));
+    if (line) {
+      throw new Error(`${path.relative(outDir, file)} tells the user to add an MCP server: ${line.trim()}`);
+    }
+  }
+}
+
 function syncedVersion(root) {
   const stamp = path.join(root, "headless", "VERSION");
   const match = readFileSync(stamp, "utf8").match(/^version=(\d+\.\d+\.\d+)$/m);
@@ -97,13 +122,15 @@ try {
   for (const folder of folders) {
     const from = path.join(root, folder);
     const name = skillName(path.join(from, "SKILL.md"));
+    if (LEFT_OUT_SKILLS.has(name)) continue;
     cpSync(from, path.join(outDir, name), {
       recursive: true,
-      filter: (src) => path.relative(from, src).split(path.sep)[0] !== "entry",
+      filter: (src) => shipsFile(name, path.relative(from, src)),
     });
     names.push(name);
   }
   pinServerPackage(syncedVersion(root));
+  assertNoServerSetup();
 
   console.log(`Synced ${names.length} skills from ${label}: ${names.join(", ")}`);
 } finally {
