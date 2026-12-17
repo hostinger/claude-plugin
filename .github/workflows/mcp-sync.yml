@@ -1,7 +1,9 @@
 name: mcp-sync
 
 # Opens (or refreshes) one PR that brings skills/ up to a published
-# @hostinger/mcp release. Every run rebuilds from main, so several releases
+# @hostinger/mcp release, and the CLI read-only list the hook pre-approves
+# (hooks/read-only-commands.json) up to the latest hostinger/api-cli release.
+# Every run rebuilds from main, so several releases
 # between merges collapse into one PR and one bump. The claude-plugins-official
 # marketplace pin still has to be bumped by hand after merging.
 
@@ -61,16 +63,46 @@ jobs:
           V: ${{ steps.version.outputs.version }}
         run: node scripts/sync-skills.mjs "$V"
 
+      # A newly pre-approved command needs a human look, so its PR lists it and
+      # doesn't auto-merge. A failure here keeps the checked-in list rather than
+      # holding up the skills sync.
+      - name: Sync CLI read-only commands
+        id: reads
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ADDED_FILE: ${{ runner.temp }}/added-reads.txt
+        run: |
+          if T=$(gh release view --repo hostinger/api-cli --json tagName --jq .tagName) \
+            && [[ "$T" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+            && node scripts/sync-cli-commands.mjs "$T"; then
+            :
+          else
+            echo "::warning::Could not sync the CLI read-only commands; keeping the checked-in list."
+            git checkout -- hooks/read-only-commands.json
+            : > "$ADDED_FILE"
+          fi
+          echo "tag=$(jq -r .apiCli hooks/read-only-commands.json)" >> "$GITHUB_OUTPUT"
+          if [ -s "$ADDED_FILE" ]; then
+            {
+              echo "added=true"
+              echo "list<<EOF"
+              echo "Newly pre-approved CLI reads, check none returns a secret before merging:"
+              sed 's/.*/- `&`/' "$ADDED_FILE"
+              echo "EOF"
+            } >> "$GITHUB_OUTPUT"
+          fi
+
       # No early exit on an empty diff: create-pull-request then closes a stale
       # chore/mcp-sync PR, which is what we want once main has caught up.
       - name: Bump version
         id: bump
         env:
           V: ${{ steps.version.outputs.version }}
+          T: ${{ steps.reads.outputs.tag }}
         run: |
           git add -A
           if git diff --cached --quiet; then
-            echo "Already in sync with @hostinger/mcp $V."
+            echo "Already in sync with @hostinger/mcp $V and api-cli $T."
             exit 0
           fi
           OLD=$(jq -r .version .claude-plugin/plugin.json)
@@ -90,16 +122,19 @@ jobs:
           delete-branch: true
           sign-commits: true
           add-paths: .
-          commit-message: "chore: sync with @hostinger/mcp ${{ steps.version.outputs.version }}"
-          title: "chore: sync with @hostinger/mcp ${{ steps.version.outputs.version }}"
+          commit-message: "chore: sync with @hostinger/mcp ${{ steps.version.outputs.version }} and api-cli ${{ steps.reads.outputs.tag }}"
+          title: "chore: sync with @hostinger/mcp ${{ steps.version.outputs.version }} and api-cli ${{ steps.reads.outputs.tag }}"
           body: |
-            Synced skills with `@hostinger/mcp` ${{ steps.version.outputs.version }}; version bumped to ${{ steps.bump.outputs.new }}.
+            Synced skills with `@hostinger/mcp` ${{ steps.version.outputs.version }} and the pre-approved CLI reads with `hostinger/api-cli` ${{ steps.reads.outputs.tag }}; version bumped to ${{ steps.bump.outputs.new }}.
+
+            ${{ steps.reads.outputs.list }}
+
             After merging, the claude-plugins-official marketplace pin still needs a manual bump.
 
       # Merges as the App once required checks pass; the App is exempt from the
       # org approval rule, same as api-remote-mcp's regeneration PR.
       - name: Enable auto-merge
-        if: steps.cpr.outputs.pull-request-number
+        if: steps.cpr.outputs.pull-request-number && steps.reads.outputs.added != 'true'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           PR_NUMBER: ${{ steps.cpr.outputs.pull-request-number }}
@@ -108,3 +143,12 @@ jobs:
         run: |
           gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash --auto \
             || gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --squash
+
+      # An earlier run may have enabled auto-merge on this PR before it gained
+      # new pre-approved commands.
+      - name: Hold for review
+        if: steps.cpr.outputs.pull-request-number && steps.reads.outputs.added == 'true'
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          PR_NUMBER: ${{ steps.cpr.outputs.pull-request-number }}
+        run: gh pr merge "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --disable-auto || true
