@@ -10,43 +10,29 @@ description: "Specific VS Code Hostinger MCP Server connection instructions for 
 
 ## Step 1 — Make the MCP tools available
 
-The later stages drive the Hostinger connector through VS Code's native MCP tools. Check **both** tool groups (hosting and ecommerce), as *Check both tool groups* in `connect/SKILL.md`
-says: other Hostinger tools responding doesn't mean the `hostinger-ecommerce` ones are there. Both
-respond and both registrations run the launcher (*An existing Hostinger registration* in `connect/SKILL.md`) → use them and move on.
+The later stages drive the Hostinger connector through VS Code's native MCP tools.
+Check **both** tool groups (hosting and ecommerce), as *Check both tool groups* in
+`connect/SKILL.md` says: one search tool of the hosted server finds both, "list websites" →
+`hosting_websites_list` and "list stores" → `ecommerce_stores_list`. Both found and the entry
+counts (*An existing Hostinger entry* in `connect/SKILL.md`) → use them and move on.
 
-If either is missing, register the missing server(s) for VS Code; skip one already registered. The bootstrap already signed you in, so they reuse
-the cached sign-in (`~/.config/hostinger-mcp/credentials.json`, or `HOSTINGER_API_TOKEN`) and there are
-no tokens to handle. Add them to `.vscode/mcp.json` (workspace) or your user `settings.json` under
-`mcp`:
-
-```json
-// .vscode/mcp.json
-{
-  "servers": {
-    "hostinger": {
-      "type": "stdio",
-      "command": "<command>",
-      "args": ["<launcher>"]
-    },
-    "hostinger-ecommerce": {
-      "type": "stdio",
-      "command": "<command>",
-      "args": ["<launcher>", "hostinger-ecommerce-mcp"]
-    }
-  }
-}
-```
-
-Or add them in two commands:
+Either missing → add the hosted server at user level; skip it when a `hostinger` entry already
+connects there:
 
 ```bash
-code --add-mcp '{"name":"hostinger","command":"<command>","args":["<launcher>"]}'
-code --add-mcp '{"name":"hostinger-ecommerce","command":"<command>","args":["<launcher>","hostinger-ecommerce-mcp"]}'
+cd "$HOME" && code --add-mcp '{"name":"hostinger","type":"http","url":"https://mcp.hostinger.com"}'
 ```
 
-VS Code picks up new servers and their tools become available right away, with no editor restart.
-(Alternatively, the official Hostinger Connector extension installs the same server:
-`code --install-extension hostinger-official.hostinger-connector`.)
+On Windows, or when the user `mcp.json` still has an old `hostinger` entry, set `servers.hostinger`
+in the user `mcp.json` instead, keeping everything else in the file:
+
+```json
+{ "servers": { "hostinger": { "type": "http", "url": "https://mcp.hostinger.com" } } }
+```
+
+VS Code picks up new servers and their tools become available right away, with no editor restart, and
+opens the Hostinger sign-in itself. (Alternatively, the official Hostinger Connector extension
+installs the same server: `code --install-extension hostinger-official.hostinger-connector`.)
 
 If the tools still don't show up, follow *register, restart, resume* in `connect/SKILL.md`, which
 says when a restart is needed. When it is, ask the user to run **Developer: Reload Window** and paste the same

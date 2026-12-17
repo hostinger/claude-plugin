@@ -1,47 +1,34 @@
 ---
 name: headless-step-deploy
-description: "Step 8 (deploy) of the Hostinger Headless flow. Archives the frontend source, then deploys through the connector's one-shot hosting_deploy (type nodejs — it uploads the source, runs npm install and the build on the server) with the chosen framework's build settings (appType + output dir) passed explicitly, polls to completion with hosting_get-deployment, verifies the live site and that the backend survived, then writes deploy.json."
+description: "Step 8 (deploy) of the Hostinger Headless flow. Archives the frontend source, then deploys it with the Hostinger CLI (hostinger up, type nodejs — it uploads the archive, runs npm install and the build on the server), or without the CLI uploads it and starts the build through the connector, with the chosen framework's build settings (appType + output dir) passed explicitly; polls to completion with hosting_get-deployment, verifies the live site and that the backend survived, then writes deploy.json."
 ---
 
 # headless-step-deploy
 
-Ship the frontend to the live domain through the Hostinger connector. You hand the connector a zip of
-the project **source** and it uploads it, runs `npm install` + the build script on the server, and
-serves the result. **Out:** `deploy.json`.
+Ship the frontend to the live domain. You hand Hostinger a zip of the project **source**; it uploads
+it, runs `npm install` + the build script on the server, and serves the result. **Out:** `deploy.json`.
 
 This is an **instance-barrier** step: run it only after `provision.status == "completed"` and validate
 has passed (on a first deploy that includes its dependency audit, even when the rest of validate is
-skipped). All operations go through the connector (its `execute-*` tools).
-
-> **Connected to the hosted server (`mcp.hostinger.com`)?** Its `hosting_deploy` deploys Git
-> repositories only and cannot read a local `path`. Run this step through the local
-> `hostinger-api-mcp` server instead (see the connect step:
-> `<command> <launcher>`).
-
-> **With a shell and the Hostinger CLI installed**, the same deploy is one command, with the build
-> settings passed exactly as the table below says. Run it from the project, since it links the current directory:
-> `cd ~/.hostinger/<domain>/src && hostinger up --domain=<domain> --type=nodejs --app-type=<appType> --output-directory=<dir> --build-script=build --node-version=22 --package-manager=npm --message="<what this deploy changes, like a commit message>" --yes --format=json`.
-> If it fails with `unknown flag: --message` (an older CLI), run `brew upgrade hostinger/tap/hostinger` or rerun it without `--message`.
-> It uploads, builds, waits and returns `data.buildUuid` and `data.buildState`; add `--no-wait` to
-> return at once and wait with `cd "$HOME" && node <skill>/wait.mjs build <domain> <uuid>`. Then continue at
-> "Verify" below. Recent CLI versions see that the site is headless (`data.headless: true`) and
-> deploy only its Node.js frontend, leaving `/cms` alone; still pass the settings above.
+skipped). The connector's `hosting_deploy` deploys Git repositories only and cannot read a local file,
+so the upload goes through the Hostinger CLI (Step 3) or, without it, through the connector's upload
+and build operations (Step 3, *Without the CLI*).
 
 **In:** the project in `~/.hostinger/<domain>/src/`, `site.json` (`username`, `urls`), `state.json`
 (`frontend.framework`, `frontend.rendering`).
 
 > ## ⚠️ The one rule that makes this work: pass build settings explicitly
-> If you let `hosting_deploy` **auto-detect** build settings, for a headless site that detection returns
+> If you let the deploy **auto-detect** build settings, for a headless site that detection returns
 > **null** (`appType:null`, `outputDirectory:null`, Node 20) — the build "completes" but the **root
 > serves 403** (no `appType`/output → the vhost serves a directory with no entry). This is reproducible.
-> **Always pass `appType`, `outputDirectory`, `nodeVersion`, `buildScript`, `packageManager` and
-> `rootDirectory` on the `hosting_deploy` call** with the framework's values; the deploy then resolves
-> them and serves correctly, and `/cms` is preserved.
+> **Always pass the app type, output directory, Node version, build script and package manager on the
+> deploy** with the framework's values; the deploy then resolves them and serves correctly, and `/cms`
+> is preserved.
 
 ## Build configurations
 
 Map `frontend.framework` (from `state.json`) to its `appType` + build output directory, and pass those
-on the `hosting_deploy` call. `appType` is the framework's value, e.g. `next`, `nuxt`, `astro`,
+on the deploy. `appType` is the framework's value, e.g. `next`, `nuxt`, `astro`,
 `svelte-kit`, `nest`, `express`, `fastify`, `react`, `create-react-app`, `gatsby`, `vite`, `vue`,
 `angular`, `parcel`, `svelte`, `other`.
 
@@ -88,17 +75,12 @@ Zip the project **source** with `package.json` at the archive root. **Include** 
 (`.next/`, `dist/`, `out/`), `.git/`, and any `.htaccess` — the server installs and builds from source.
 **Never archive secrets:** the commands below also leave out `.env*` files, `.npmrc` and key/certificate
 files (`*.pem`, `*.key`, `*.p12`, `*.pfx`) and any `.pocketbase/` folder. A brought-in project often has a `.env.local`; its values go in
-as environment variables (Step 1), never in the archive. `hosting_deploy` also skips any file named
-`credentials.json` itself and lists it in `skippedFiles`.
+as environment variables (Step 1), never in the archive.
 
-> ## ⚠️ Write the archive outside `~/.hostinger/` (the deploy refuses it there)
-> `hosting_deploy` refuses any `path` under a hidden folder at the top of the home directory
-> (`~/.hostinger`, `~/.config`, …) with *"it is, or contains, a home, system or credentials location"*:
-> a deploy publishes what it reads, so the connector protects dotfolders that can hold tokens. That
-> covers both `~/.hostinger/<domain>/app.zip` **and** the `~/.hostinger/<domain>/src/` directory
-> itself, so neither can be passed as `path`. Keep the source in the workspace as usual, but write the
-> archive to a fresh temp directory and pass that. Don't copy the archive somewhere else after a
-> refusal, and don't move `src/` out of the workspace.
+> ## Write the archive outside `~/.hostinger/`
+> Keep the source in the workspace as usual, but write the archive to a fresh temp directory: the
+> workspace holds the run's state and, on PocketBase, the backend's credentials, so nothing from it is
+> uploaded except the archive the commands below build.
 
 ```bash
 # macOS/Linux — the OS temp dir is outside the home directory
@@ -106,54 +88,64 @@ cd ~/.hostinger/<domain>/src
 DEPLOY_DIR=$(mktemp -d)
 zip -r -X "$DEPLOY_DIR/app.zip" . -x 'node_modules/*' '.next/*' 'dist/*' 'out/*' '.git/*' '**/.htaccess' \
   '.env*' '*/.env*' '.npmrc' '*/.npmrc' '*.pem' '*.key' '*.p12' '*.pfx' '.pocketbase/*' '*/.pocketbase/*'
-echo "$DEPLOY_DIR/app.zip"   # the absolute path to pass as `path` in Step 3
+echo "$DEPLOY_DIR/app.zip"   # the archive Step 3 deploys
 ```
 
 ```powershell
-# Windows PowerShell — %TEMP% sits under AppData, which the deploy also refuses; use a plain folder in your
-# profile, which only you can write to (never a folder under C:\, which every local account can write into)
+# Windows PowerShell — use a plain folder in your profile, which only you can write to
+# (never a folder under C:\, which every local account can write into)
 cd $HOME\.hostinger\<domain>\src
 $DeployDir = Join-Path $HOME "hostinger-deploy\<domain>"; New-Item -ItemType Directory -Force $DeployDir | Out-Null
 tar -a -cf "$DeployDir\app.zip" --exclude=node_modules --exclude=.next --exclude=dist --exclude=out --exclude=.git --exclude=.htaccess `
   --exclude=.env* --exclude=.npmrc --exclude=*.pem --exclude=*.key --exclude=*.p12 --exclude=*.pfx --exclude=.pocketbase .
-"$DeployDir\app.zip"        # the absolute path to pass as `path` in Step 3
+"$DeployDir\app.zip"        # the archive Step 3 deploys
 ```
 
 Delete the temp directory once the build in Step 4 is `completed`.
 
-## Step 3 — Deploy (one shot: settings + upload + build)
+## Step 3 — Deploy (settings + upload + build)
 
-Pass the framework's build settings **inline** on the deploy call — there is no separate settings step.
-`path` is the absolute path of the archive from Step 2, in its temp directory. Never pass a path under
-`~/.hostinger/`, the `src/` directory included: the deploy refuses it (see Step 2).
-`message` says what this deploy ships, written like a commit message (first line under 72 characters,
-at most 500): it labels the deploy in the website's deployment history, which otherwise shows only the
-archive's file name.
+Pass the framework's build settings **inline** on the deploy — there is no separate settings step.
+The message says what this deploy ships, written like a commit message (first line under 72
+characters, at most 500): it labels the deploy in the website's deployment history, which otherwise
+shows only the archive's file name.
 
-```json
-{ "operation": "hosting_deploy",
-  "params": {
-    "domain": "<domain>",
-    "path": "<absolute path printed in Step 2, e.g. /var/folders/…/tmp.XXXX/app.zip>",
-    "type": "nodejs",
-    "appType": "<framework appType, e.g. next>",
-    "outputDirectory": "<framework output dir, e.g. .next>",
-    "nodeVersion": 22,
-    "buildScript": "build",
-    "packageManager": "npm",
-    "rootDirectory": ".",
-    "message": "<one-line summary of what this deploy ships, e.g. Add pricing page>" } }
+**With the Hostinger CLI** (`hostinger`; if it is missing, ask the user before installing it with
+`brew install hostinger/tap/hostinger`, or the CLI's install guide,
+https://github.com/hostinger/api-cli#installation, and before its sign-in, `hostinger auth login`):
+deploy the archive from Step 2, from its temp directory:
+
+```bash
+cd "<deploy dir printed in Step 2>" && hostinger up "<archive path printed in Step 2>" --domain=<domain> --type=nodejs --app-type=<appType> --output-directory=<dir> --build-script=build --node-version=22 --package-manager=npm --message="<what this deploy changes, like a commit message>" --yes --no-wait --format=json
 ```
 
-`hosting_deploy` uploads the source and triggers `npm install` + the build **end-to-end** — do not call
-any upload or build operation yourself. It returns a build `buildUuid` at once. This **overwrites the
-website root** (expected) and keeps the backend's paths intact (`/cms` for WordPress; `/api` and `/_/`
-for PocketBase). `type` is always `"nodejs"` for a headless site, with the explicit `appType`/`outputDirectory` from
-*Build configurations* —
-**never `"static"`**, which serves the build as plain files over the document root and **overwrites
-`/cms`**, destroying the WordPress backend, and would likewise break the routing that keeps `/api` and
-`/_/` on a PocketBase backend. A static-built SPA (Vite/React/Vue) still deploys as
-`type: "nodejs"` with its `appType`.
+Use the absolute paths Step 2 printed, not its shell variables, which a new shell no longer has.
+If it fails with `unknown flag: --message` (an older CLI), run `brew upgrade hostinger/tap/hostinger`
+or rerun it without `--message`. It uploads the archive, starts the build and returns
+`data.buildUuid` at once. Recent CLI versions see that the site is headless (`data.headless: true`)
+and deploy only its Node.js frontend, leaving `/cms` alone; still pass the settings above.
+
+**Without the CLI**, upload the archive and start the build through the connector:
+
+1. `hosting_files_start-upload` with `domain`, `path: "domains/<domain>/public_html/app.zip"`, the
+   archive's `size` in bytes (`wc -c`) and `overwrite: true`. Run the `command` it returns from the
+   home folder, with `FILE='<archive path from Step 2>'` on the line before it, and wait until it
+   prints `Upload complete`. When it says it cannot reach the server (port 6443 blocked), upload over
+   port 443 instead: `hosting_files_generate-upload-url` with `domain`, then send the archive to
+   `app.zip` with the two `curl` requests its description shows (`POST` → 201, `PATCH` → 204 with
+   `upload-offset` equal to the size).
+2. `hosting_nodejs_start-build` with `domain`, `node_version: 22`, `app_type`, `output_directory`,
+   `build_script: "build"`, `package_manager: "npm"`, `source_type: "archive"` and `source_options`
+   `{ "archive_path": "app.zip", "message": "<what this deploy ships>" }`. It returns the build `uuid`.
+3. After Step 4, Step 5's *No source archive served* check must pass: when `app.zip` is still served,
+   delete `domains/<domain>/public_html/app.zip` (ask before turning on SSH for `hosting_shell_run`).
+
+Either way this **overwrites the website root** (expected) and keeps the backend's paths intact
+(`/cms` for WordPress; `/api` and `/_/` for PocketBase). The type is always `nodejs` for a headless
+site, with the explicit app type and output directory from *Build configurations* — **never
+`static`**, which serves the build as plain files over the document root and **overwrites `/cms`**,
+destroying the WordPress backend, and would likewise break the routing that keeps `/api` and `/_/` on
+a PocketBase backend. A static-built SPA (Vite/React/Vue) still deploys as `nodejs` with its app type.
 
 ## Step 4 — Wait for the build and the live root
 
@@ -190,6 +182,7 @@ here (the quirks named are under *Known Hostinger quirks* in the top-level `SKIL
 | **Backend survived** *(WordPress / WooCommerce)* | `GET https://<domain>/cms/wp-json/wp/v2/posts?per_page=1` | 200 |
 | **Backend survived** *(PocketBase)* | `GET https://<domain>/api/health` and `GET https://<domain>/_/` | 200 and 200 |
 | **No credentials served** *(PocketBase)* | `GET https://<domain>/.pocketbase/credentials.json` | 404 |
+| **No source archive served** *(deployed without the CLI)* | `GET https://<domain>/app.zip` | 404 |
 
 > **Only WordPress (including WordPress + WooCommerce) has a `/cms` on the domain**, and only PocketBase
 > has `/api` and `/_/`, so the *Backend survived* check depends on the backend.
@@ -229,7 +222,7 @@ two fixes* in the top-level `SKILL.md` says.
   "app_type": "next",
   "output_directory": ".next",
   "node_version": 22,
-  "method": "hosting_deploy (type: nodejs, settings passed inline)",
+  "method": "hostinger up (type: nodejs, settings passed inline)",
   "deployed_at": "…",
   "verified_at": "…",
   "urls": { "live": "https://<domain>", "cms": "https://<domain>/cms" },
@@ -251,6 +244,5 @@ No secrets in `deploy.json`. The `urls.cms` field and the `backend_preserved` ch
 
 Update `state.json` (`stage` → `done`), then continue to Step 9 (done).
 
-`hosting_deploy` on the local server is the only path: give its `path` a local **archive** (`zip`, `tar`,
-`tar.gz`, `tgz`, `7z`) written outside `~/.hostinger/` as in Step 2. There is no separate upload or
-build step to fall back to.
+`method` names the path Step 3 took: `hostinger up`, or `hosting_files_start-upload + hosting_nodejs_start-build`
+without the CLI.

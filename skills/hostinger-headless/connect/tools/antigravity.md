@@ -10,36 +10,26 @@ description: "Specific Antigravity Hostinger MCP Server connection instructions 
 
 ## Step 1 — Make the MCP tools available
 
-The later stages drive the Hostinger connector through Antigravity's native MCP tools. Check **both** tool groups (hosting and ecommerce), as *Check both tool groups* in `connect/SKILL.md`
-says: other Hostinger tools responding doesn't mean the `hostinger-ecommerce` ones are there. Both
-respond and both registrations run the launcher (*An existing Hostinger registration* in `connect/SKILL.md`) → use them and move on.
+The later stages drive the Hostinger connector through Antigravity's native MCP tools.
+Check **both** tool groups (hosting and ecommerce), as *Check both tool groups* in
+`connect/SKILL.md` says: one search tool of the hosted server finds both, "list websites" →
+`hosting_websites_list` and "list stores" → `ecommerce_stores_list`. Both found and the entry
+counts (*An existing Hostinger entry* in `connect/SKILL.md`) → use them and move on.
 
-If either is missing, add the missing server(s) to `~/.gemini/antigravity/mcp_config.json` (Windows:
-`C:\Users\<USERNAME>\.gemini\antigravity\mcp_config.json`), which you can reach from the Agent panel's
-"..." → MCP Servers → Manage MCP Servers → View raw config. Merge them into any existing
-`mcpServers` rather than replacing the file. The bootstrap already signed you in, so they reuse the
-cached sign-in (`~/.config/hostinger-mcp/credentials.json`, or `HOSTINGER_API_TOKEN`) and there are
-no tokens to handle:
+Either missing → install the Hostinger plugin, which brings the hosted server; skip it when it is
+already there (`cd "$HOME" && agy plugin list --json`):
 
-```json
-{
-  "mcpServers": {
-    "hostinger": {
-      "command": "<command>",
-      "args": ["<launcher>"]
-    },
-    "hostinger-ecommerce": {
-      "command": "<command>",
-      "args": ["<launcher>", "hostinger-ecommerce-mcp"]
-    }
-  }
-}
+```bash
+cd "$HOME" && agy plugin install https://github.com/hostinger/antigravity-plugin
 ```
 
-Antigravity loads MCP servers only when the editor starts, so follow *register, restart, resume* in
-`connect/SKILL.md`, which says when a restart is needed. When it is, ask the user to fully quit and
-reopen Antigravity and paste the same prompt. Never spawn the server yourself or write a JSON-RPC client to
-reach it.
+When the plugin can't be installed, add the hosted server instead:
+`cd "$HOME" && agy mcp add hostinger https://mcp.hostinger.com`. The sign-in opens from `/mcp`: pick
+hostinger and choose Authenticate.
+
+Antigravity loads MCP servers only when a conversation starts, so follow *register, restart, resume*
+in `connect/SKILL.md`, which says when a restart is needed. When it is, ask the user to start a new
+conversation and paste the same prompt. Never spawn the server yourself or write a JSON-RPC client to reach it.
 
 ## Step 2 — Hand off
 

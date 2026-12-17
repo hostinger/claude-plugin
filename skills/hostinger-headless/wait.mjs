@@ -150,7 +150,7 @@ const KINDS = {
       if (!build.ok) return build;
       // Settings that didn't take make the root 403 for good, so don't wait for it to go live.
       const missing = ['app_type', 'output_directory', 'node_version'].filter((k) => build.buildSettings?.[k] == null);
-      if (missing.length) return { ...build, ok: false, error: `build settings missing: ${missing.join(', ')}; pass them on hosting_deploy and redeploy` };
+      if (missing.length) return { ...build, ok: false, error: `build settings missing: ${missing.join(', ')}; pass them on the deploy and redeploy` };
       const left = timeoutMs - (Date.now() - started);
       const live = await waitLive(domain, Math.min(left, duration(LIVE_TIMEOUT)));
       return { ...build, ...live, waited_s: Math.round((Date.now() - started) / 1000) };

@@ -180,17 +180,10 @@ sends a decoy field (empty for humans), and the guard flags the submission as sp
    }, 10, 2 );
    ```
 
-2. **Deploy it** into the headless `/cms` (activates on install; idempotent — re-deploy to update):
-
-   ```json
-   { "operation": "hosting_deploy",
-     "params": {
-       "domain": "<domain>",
-       "type": "wordpress-plugin",
-       "path": "~/.hostinger/<domain>/plugins/cf7-headless-spamguard",
-       "slug": "cf7-headless-spamguard",
-       "headless": true } }
-   ```
+2. **Deploy it** into the headless `/cms` as *Deploy the plugin into the headless `/cms`* in `custom-plugins.md` says: upload its file with
+   `hosting_files_upload` to `cms/wp-content/plugins/cf7-headless-spamguard/cf7-headless-spamguard.php`
+   (`overwrite: true`, so re-deploying updates it), then activate it with `wordpress_plugins_activate`
+   (`plugin: "cf7-headless-spamguard"`) and poll `hosting_jobs_status` with its `job_id` until `succeeded`.
 
 3. **Record** `contact_form.honeypot_field: "your_website"` in `site.json` (done in §2 step 3) so the
    frontend knows which decoy to render. Keep the plugin **generic** (no site-specific values) — it's one

@@ -11,28 +11,26 @@ description: "Specific Claude Code Hostinger MCP Server connection instructions 
 
 ## Step 1 — Make the MCP tools available
 
-Stages 2–10 drive the Hostinger connector through Claude Code's native MCP tools. Check **both** tool
-groups as *Check both tool groups* in `connect/SKILL.md` says:
+Stages 2–10 drive the Hostinger connector through Claude Code's native MCP tools: the Hostinger
+plugin's `mcp__plugin_hostinger_hostinger__*`, or `mcp__hostinger__*` for a hosted entry.
+Check **both** tool groups (hosting and ecommerce), as *Check both tool groups* in
+`connect/SKILL.md` says: one search tool of the hosted server finds both, "list websites" →
+`hosting_websites_list` and "list stores" → `ecommerce_stores_list`. Both found and the entry
+counts (*An existing Hostinger entry* in `connect/SKILL.md`) → use them and move on.
 
-- **Hosting:** `mcp__hostinger__*`, or the scoped `mcp__hostinger-hosting__*`.
-- **Ecommerce:** `mcp__hostinger-ecommerce__*`. The scoped servers (`hostinger-hosting`,
-  `hostinger-wordpress`, `hostinger-domains`, …) never include it, so a session full of
-  `mcp__hostinger-*__*` tools can still be missing it.
-
-Both present and both registrations run the launcher (*An existing Hostinger registration* in `connect/SKILL.md`) → use them and move on. Either missing → register the missing server(s) at user scope
-now (`claude mcp list` shows what's already registered; skip those). The bootstrap already signed you
-in, so they reuse the cached sign-in (`~/.config/hostinger-mcp/credentials.json`, or
-`HOSTINGER_API_TOKEN`) and there are no tokens to handle:
+Either missing → install the Hostinger plugin at user scope (`cd "$HOME" && claude plugin list --json`
+shows whether it is there; skip what is):
 
 ```bash
-claude mcp add hostinger --scope user -- "<command>" "<launcher>"                                     # hosting group missing
-claude mcp add hostinger-ecommerce --scope user -- "<command>" "<launcher>" hostinger-ecommerce-mcp  # ecommerce group missing
+cd "$HOME" && claude plugin marketplace add hostinger/claude-plugin
+cd "$HOME" && claude plugin install hostinger@hostinger --scope user
 ```
 
-Claude Code loads MCP servers only at startup, so follow *register, restart, resume* in
-`connect/SKILL.md`, which says when a restart is needed. When it is, ask the user to exit Claude Code, start it
-again in the same folder (`claude`, or `claude --continue` to keep this conversation) and paste the
-same prompt. Never spawn the server yourself or write a JSON-RPC client to reach it.
+It brings the hosted server, which opens the Hostinger sign-in the first time a Hostinger tool runs
+(or type `/mcp`, pick hostinger and approve it). Claude Code loads plugins only at startup, so follow
+*register, restart, resume* in `connect/SKILL.md`, which says when a restart is needed. When it is,
+ask the user to exit Claude Code, start it again in the same folder (`claude`, or `claude --continue`
+to keep this conversation) and paste the same prompt. Never spawn the server yourself or write a JSON-RPC client to reach it.
 
 ## Step 2 — Hand off
 
