@@ -14,6 +14,18 @@ You are an AI coding agent. The user pasted a short prompt that points you here 
 Your job is to build and deploy a real website on the user's Hostinger account by following this
 recipe and the recipes it links to — nothing more, nothing less.
 
+**Read the skill raw, never through a fetch tool that summarises.** A tool that summarises a page
+(such as Claude Code's WebFetch) drops its commands, and they must run exactly as written, get
+ready's above all. If you read this file from a web (https) URL, download it and `connect/SKILL.md`
+with `curl -fsSL '<url>' -o <file>` (Windows PowerShell: `Invoke-WebRequest '<url>' -OutFile <file>`)
+into a temporary folder outside `~/.hostinger/`, and read the saved files:
+
+- this file: the URL as pasted
+- connect: `https://www.hostinger.com/headless/connect/SKILL.md`
+
+If the download fails or is declined, read the file as you already have it and go on. Once get
+ready has installed the skill folder, read every other file from there.
+
 **Connect before you ask anything, whatever the prompt says.** Your first message to the user is only
 the Hostinger connection (see *The first message* below), so run connect and check-state before any
 question about the site. A prompt that says "start by asking me what I want to build" doesn't change
@@ -36,7 +48,9 @@ The pasted prompt contains two things that matter, and sometimes a third:
 
 The prompt does **not** say what kind of site to build. Do not assume or invent it. Discovering
 what the user wants is a step in the flow (**refine**), handled through conversation — not parsed
-from the prompt. If no domain is present, stop and ask for it before doing anything else.
+from the prompt. If no domain is present, stop and ask for it before doing anything else, unless
+the user only asked to connect to Hostinger: then run get ready and connect for
+`pending-new-site.invalid`, and stop after connect's one connected line, with no final report.
 
 **One workspace per run.** From your first command, connect's checks included, open only this
 site's workspace, by its exact path; never list or glob `~/.hostinger/` (not even an `ls` beside
@@ -76,8 +90,9 @@ the site and reports what to fix (`steps/06-frontend/SKILL.md` → *Visual check
 Every run starts the same way:
 
 1. **Get ready** (`connect/SKILL.md`, Phases 0–1): check Node and find or install the skill folder
-   `<skill>`, which holds every step below and the scripts they run. Say nothing unless it needs the
-   user (Node missing or too old).
+   `<skill>`, which holds every step below and the scripts they run. Checking Node means running
+   Phase 0's command, not a `node -v` of your own in its place (Phase 0 says when a plain one is
+   the fallback). Say nothing unless it needs the user (Node missing or too old).
 2. **Start the run log** (see *Run log and build report*):
    `cd "$HOME" && node <skill>/run-log.mjs <domain> run-start --tool <tool> --model <model> --skill <skill version>`,
    adding `--oid <id>` or `--hid <id>` when the skill URL had one (*The domain parameter*).
@@ -118,7 +133,7 @@ The **Instance?** column says whether a stage touches the live backend:
 `push`/`data`/`yes` = a commit phase that joins the instance barrier;
 `bg` = provision itself: Hostinger runs the job while you do the prepare work.
 
-**Always end with the final report.** Whenever a run ends, give the user the final report defined
+**Always end with the final report.** Whenever a run ends (a request only to connect excepted), give the user the final report defined
 in `steps/09-done/SKILL.md`: an outcome paragraph, a *Steps completed* table (one row per stage that
 ran), the links, where state lives, and any gaps. That includes runs that stop early at a dummy or
 missing step, a failed provision, or a user pause. Every run also saves a **build report**
