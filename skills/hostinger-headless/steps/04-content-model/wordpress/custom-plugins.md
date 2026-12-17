@@ -22,7 +22,7 @@ custom post types — but there is **no generic `wp/v2` passthrough** (no `RestE
 | Payment, membership, page-builder, SEO, caching, or anything a maintained plugin already does well | **no** | install the real plugin at provision — don't reinvent it |
 
 > **Plugins carry structure, not catalog or content data.** You deploy a plugin you've written into the
-> headless `/cms` with `hosting_deploy { type: "wordpress-plugin", headless: true }` (see *Deploy* below).
+> headless `/cms` with `hosting_files_upload` and activate it (see *Deploy* below).
 > Author one only for the *structure and behaviour* the per-site MCP can't express — types, taxonomies,
 > settings, helpers. Don't write a **seed/config plugin** to load WooCommerce catalog data or page content;
 > that goes through the per-site MCP's native abilities (`woocommerce.md`, `push-content.mjs`), never a plugin.
@@ -393,37 +393,35 @@ delete_option( 'acme_headless_settings' );
 
 ## 8 — Deploy the plugin into the headless `/cms`
 
-Deploy the **plugin directory** with the connector's one-shot `hosting_deploy`, passing **`headless: true`**
-so it lands in `cms/wp-content/plugins/` (not the document-root `wp-content/`):
+Upload the **plugin folder's files** with the connector's `hosting_files_upload` into
+`cms/wp-content/plugins/<slug>/` (the headless WordPress lives in `/cms`, not the document-root
+`wp-content/`). Paths are relative to `public_html`, and one call takes up to 8 files and 5 MB in all,
+so a bigger plugin takes several calls:
 
 ```json
-{ "operation": "hosting_deploy",
+{ "operation": "hosting_files_upload",
   "params": {
     "domain": "<domain>",
-    "type": "wordpress-plugin",
-    "path": "~/.hostinger/<domain>/plugins/<site>-headless",
-    "slug": "<site>-headless",
-    "headless": true } }
+    "files": [
+      { "path": "cms/wp-content/plugins/<site>-headless/<site>-headless.php", "content": "<file content>" },
+      { "path": "cms/wp-content/plugins/<site>-headless/uninstall.php", "content": "<file content>" } ],
+    "overwrite": true } }
 ```
 
-- **`path`** is the plugin **folder** (it contains the main `*.php` with the plugin header). The tool scans
-  the directory and uploads every file; it skips `node_modules`, `.git`, OS junk and `.env*` on its own —
-  don't zip it yourself, don't pass a git repo (`headless` is path-only).
-- **`slug`** becomes the install directory name (lower-case letters, digits, `-`, `_`). Keep it the same
-  across re-runs; the tool appends a random suffix to the *upload* dir, then installs from it.
-- `type` is optional — the tool detects a WordPress plugin from the header — but pass it to be explicit.
-- A plugin/theme deploy is **done when the call returns** (unlike a Node.js build). The result echoes
-  `{ type: "wordpress-plugin", status: "deployed", slug, headless: true }`.
-- It **overwrites** a previous deploy of the same plugin — re-run freely to ship a fix. Confirm the domain
-  first, as with any deploy.
+- Send every file of `~/.hostinger/<domain>/plugins/<site>-headless/` with its path inside the plugin
+  folder, never `node_modules`, `.git`, OS junk or `.env*`.
+- **`<slug>`** (`<site>-headless` here) is the install directory name (lower-case letters, digits, `-`,
+  `_`). Keep it the same across re-runs.
+- `overwrite: true` replaces a previous upload of the same plugin, so re-run freely to ship a fix.
+  Confirm the domain first, as with any deploy.
+- The files are live when the call returns, but the plugin is not active yet: activate it below.
 
-**The deploy activates the plugin for you — then verify over public REST:**
+**Activate the plugin, then verify over public REST:**
 
-1. **Confirm it's active** (the headless plugin deploy activates it on install — you normally don't
-   call activate yourself). Check the per-site MCP's `plugins-list` ability (`plugin-list` before plugin 3.1.10) for your slug, or just
-   rely on the REST check below. Only if it comes back inactive, activate it with
-   `wordpress_plugins_activate { username, software, plugin: "<slug>/<slug>.php" }` (or the bare
-   `"<slug>"` form) and re-check.
+1. **Activate it** with `wordpress_plugins_activate { username, software, plugin: "<slug>" }`
+   (`software` is the `/cms` installation's id from `wordpress_installations_list`). It is queued:
+   poll `hosting_jobs_status` with the returned `job_id` until `succeeded`, then confirm the slug shows
+   `active` in `wordpress_plugins_list-installed { username, software }` before the REST check below.
 2. **Verify the REST surface is live** (public GET, no auth) — this is the real proof the plugin is
    active and registered:
    - CPT: `GET {urls.rest_api}/services` returns `200` (empty array before you seed entries — that's fine).
@@ -462,7 +460,7 @@ The frontend then reads these routes exactly like core `wp/v2` content — same 
 - [ ] Settings stored in one option, Settings API for the admin page (capability + nonce), **sanitized in**.
 - [ ] Public settings **read** route with `permission_callback`, values returned as **plain JSON** (sanitized on save, not HTML-escaped), no secrets.
 - [ ] Rewrite flush on activation; cron (if any) cleared on deactivation; `uninstall.php` tidies options.
-- [ ] Deployed with `hosting_deploy { type: "wordpress-plugin", headless: true }`, confirmed **active**,
+- [ ] Uploaded to `cms/wp-content/plugins/<slug>/` with `hosting_files_upload`, activated, confirmed **active**,
       every REST route returns `200`.
 - [ ] Routes recorded in `content-model.md` for the frontend.
 

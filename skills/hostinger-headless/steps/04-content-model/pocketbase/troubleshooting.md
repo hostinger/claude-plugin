@@ -23,7 +23,7 @@
 | No password-reset or verification email arrives | SMTP is off on a new backend | The owner sets it in the dashboard, Settings > Mail settings |
 | The app's own `/api/...` routes return PocketBase errors | PocketBase owns `/api` and `/_` | Move the app's routes to another prefix |
 | History-routed pages 404 on refresh | No SPA fallback on static hosting | `.htaccess` from `frontend.md` |
-| `hosting_deploy` fails while uploading | Temporary file-upload service error | Wait a minute and run the same deploy once more; otherwise deploy from Git (`deploy-to-hosting`) |
+| The deploy fails while uploading | Temporary file-upload service error | Wait a minute and run the same deploy once more; otherwise deploy from Git (`deploy-to-hosting`) |
 | Realtime stays "Connecting" in local dev | The dev-server proxy uses HTTP/1.1 | Point the SDK at the deployed domain in dev (`frontend.md`) |
 
 ## Realtime over HTTP/1.1

@@ -10,35 +10,21 @@ description: "Specific Devin Hostinger MCP Server connection instructions for th
 
 ## Step 1 — Make the MCP tools available
 
-The later stages drive the Hostinger connector through Devin's native MCP tools. Check **both** tool groups (hosting and ecommerce), as *Check both tool groups* in `connect/SKILL.md`
-says: other Hostinger tools responding doesn't mean the `hostinger-ecommerce` ones are there. Both
-respond and both registrations run the launcher (*An existing Hostinger registration* in `connect/SKILL.md`) → use them and move on.
+The later stages drive the Hostinger connector through Devin's native MCP tools.
+Check **both** tool groups (hosting and ecommerce), as *Check both tool groups* in
+`connect/SKILL.md` says: one search tool of the hosted server finds both, "list websites" →
+`hosting_websites_list` and "list stores" → `ecommerce_stores_list`. Both found and the entry
+counts (*An existing Hostinger entry* in `connect/SKILL.md`) → use them and move on.
 
-If either is missing, register the missing server(s) for Devin; skip one already registered. The bootstrap already signed you in, so they reuse the
-cached sign-in (`~/.config/hostinger-mcp/credentials.json`, or `HOSTINGER_API_TOKEN`) and there are no
-tokens to handle.
-
-- **Devin CLI:**
-
-  ```bash
-  devin mcp add hostinger -- "<command>" "<launcher>"
-  devin mcp add hostinger-ecommerce -- "<command>" "<launcher>" hostinger-ecommerce-mcp
-  ```
-
-- **Devin app:** Settings → MCP Marketplace → **Add Your Own**, transport **STDIO**, once per server:
-
-  ```json
-  { "command": "<command>", "args": ["<launcher>"] }
-  ```
-
-  ```json
-  { "command": "<command>", "args": ["<launcher>", "hostinger-ecommerce-mcp"] }
-  ```
+Either missing → add the hosted server for Devin; skip it when a `hostinger` entry already connects
+there. In the Devin app: Settings → MCP Marketplace → **Add Your Own**, transport **HTTP**, name
+`hostinger`, URL `https://mcp.hostinger.com`, then approve the Hostinger sign-in it opens. In other
+Devin surfaces, add a remote MCP server with the same name and URL wherever Devin keeps its MCP
+servers.
 
 If the tools still aren't in this session, follow *register, restart, resume* in `connect/SKILL.md`,
 which says when a restart is needed. When it is, ask the user to restart the Devin session (on Devin Desktop,
-fully quit and reopen the app) and paste the same prompt. Never spawn the server yourself or write a
-JSON-RPC client to reach it.
+fully quit and reopen the app) and paste the same prompt. Never spawn the server yourself or write a JSON-RPC client to reach it.
 
 ## Step 2 — Hand off
 

@@ -58,8 +58,6 @@ function pinServerPackage(version) {
     ["$(npm view @hostinger/mcp version)", version],
     ['$V = npm view @hostinger/mcp version; if ($LASTEXITCODE) { throw "npm view failed" }', `$V = "${version}"`],
     ["npm install -g @hostinger/mcp", `npm install -g @hostinger/mcp@${version}`],
-    ["yarn global add @hostinger/mcp", `yarn global add @hostinger/mcp@${version}`],
-    ["pnpm add -g @hostinger/mcp", `pnpm add -g @hostinger/mcp@${version}`],
   ];
   const missing = new Set(pins.map(([floating]) => floating));
 
