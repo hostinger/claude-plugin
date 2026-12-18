@@ -82,7 +82,7 @@ you already have; never fetch single files from GitHub.
 
 ```bash
 # macOS/Linux
-( cd "$HOME" && V=11.11.2 && D="$HOME/.hostinger/skills/$V" \
+( cd "$HOME" && V=12.0.0 && D="$HOME/.hostinger/skills/$V" \
   && { [ -f "$D/headless/VERSION" ] || { mkdir -p "$HOME/.hostinger/skills" && T=$(mktemp -d "$HOME/.hostinger/skills/.install-XXXXXX") && trap 'rm -rf "$T"' EXIT \
   && npm pack "@hostinger/mcp@$V" --silent --pack-destination "$T" >/dev/null \
   && tar -xzf "$T/hostinger-mcp-$V.tgz" -C "$T" --strip-components=2 package/skills/headless \
@@ -93,7 +93,7 @@ you already have; never fetch single files from GitHub.
 ```powershell
 # Windows PowerShell
 Push-Location $HOME
-$V = "11.11.2"
+$V = "12.0.0"
 $D = Join-Path $HOME ".hostinger\skills\$V"
 if (-not (Test-Path "$D\headless\VERSION")) {
   $T = Join-Path $HOME ".hostinger\skills\.install-$([guid]::NewGuid())"; New-Item -ItemType Directory -Force $T | Out-Null
@@ -156,7 +156,7 @@ If the environment has a `HOSTINGER_API_TOKEN` set (for example CI), the bootstr
 The bootstrap runs the sign-in for you. To run it directly, or to switch accounts, use the MCP's own commands. `--login` opens the browser to the Hostinger sign-in page, waits for the localhost callback, stores the credentials and exits. `--logout` revokes the stored credentials, so the next sign-in opens the browser again.
 
 ```bash
-# With a global install (npm install -g @hostinger/mcp@11.11.2):
+# With a global install (npm install -g @hostinger/mcp@12.0.0):
 hostinger-api-mcp --login
 hostinger-api-mcp --logout
 
