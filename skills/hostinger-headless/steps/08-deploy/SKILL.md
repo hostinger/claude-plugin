@@ -155,7 +155,10 @@ Wait for it in one command (see *Waiting on Hostinger* in the top-level `SKILL.m
 cd "$HOME" && node <skill>/wait.mjs build <domain> <buildUuid>
 ```
 
-It waits for `hosting_get-deployment` to report the build `completed`, then up to 5 minutes for
+When it exits 2 saying this skill copy has no local Hostinger MCP server, poll the build through your Hostinger tools as *Waiting on Hostinger* says, then run
+`wait.mjs live`; read the results below the same way.
+
+`wait.mjs build` waits for `hosting_get-deployment` to report the build `completed`, then up to 5 minutes for
 `https://<domain>/` (or `http://` while the certificate is pending) to serve 200. What its result means
 here (the quirks named are under *Known Hostinger quirks* in the top-level `SKILL.md`):
 

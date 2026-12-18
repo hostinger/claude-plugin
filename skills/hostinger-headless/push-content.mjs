@@ -2,10 +2,12 @@
 // Hostinger Headless content push: creates a WordPress site's content from one JSON file in a single
 // command, instead of one agent call per category, image, page, post and product.
 //
-//   node push-content.mjs <domain>   # reads ~/.hostinger/<domain>/site.json and content.json
+//   node push-content.mjs <domain> [--token-file <file>]   # reads ~/.hostinger/<domain>/site.json and content.json
 //
 // It mints the installation token through the local Hostinger MCP server (it never prints or writes
-// it), opens the site's WP MCP, and creates the site title, categories, tags, images, pages, posts, the
+// it), or, with --token-file, reads it from the wordpress_installations_jwt-token reply the agent saved
+// there and deletes the file at once; a skill copy without the local server (the Hostinger plugin's)
+// needs the file. Then it opens the site's WP MCP, and creates the site title, categories, tags, images, pages, posts, the
 // menu, Yoast fields and the WooCommerce catalog. Every create looks the item up first, so a re-run
 // reuses what exists. Then it reads the result back over public wp/v2 and the Store API, and writes the
 // created-id map into content-model.md.
@@ -14,10 +16,9 @@
 // 1 when the call, the files or some items need fixing (the JSON names what; fix it and re-run); 2 when
 // it couldn't reach the site (`fallback` names the by-hand recipe).
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
-import { connect } from './hostinger-mcp.mjs';
 import { listOf, openSite } from './wp-mcp.mjs';
 
 const FALLBACK = 'steps/04-content-model/wordpress/by-hand.md';
@@ -170,8 +171,31 @@ function validate(content) {
 
 // ── the push ───────────────────────────────────────────────────────────────────────────────────────
 
+const USAGE = 'usage: push-content.mjs <domain> [--token-file <file>]';
 const args = process.argv.slice(2);
-if (args.length !== 1 || args[0].startsWith('-')) finish(1, { ok: false, error: 'usage: push-content.mjs <domain>' });
+const tokenAt = args.indexOf('--token-file');
+const tokenFile = tokenAt === -1 ? null : args.splice(tokenAt, 2)[1];
+if (tokenAt !== -1 && !tokenFile) finish(1, { ok: false, error: USAGE });
+
+// The --token-file reply is read once and deleted before anything else, so no exit leaves the token on
+// disk. Only the user may read it: anyone else on the machine could have swapped or copied it.
+function readTokenFile(file) {
+  let reply = null;
+  let shared = false;
+  try {
+    shared = process.platform !== 'win32' && (statSync(file).mode & 0o077) !== 0;
+    reply = JSON.parse(readFileSync(file, 'utf8'));
+  } catch {}
+  rmSync(file, { force: true });
+  const data = reply?.token ? reply : reply?.data;
+  if (shared || !data?.token) {
+    finish(1, { ok: false, error: `--token-file ${shared ? 'was readable by others' : 'held no wordpress_installations_jwt-token reply'} (deleted): save a fresh reply with umask 077 and run again` });
+  }
+  return data;
+}
+let saved = tokenFile ? readTokenFile(tokenFile) : null;
+
+if (args.length !== 1 || args[0].startsWith('-')) finish(1, { ok: false, error: USAGE });
 const [domain] = args;
 const workspace = path.join(homedir(), '.hostinger', domain);
 function readJson(file) {
@@ -201,10 +225,25 @@ function overHttps(url) {
   return u.href;
 }
 
-localMcp = connect('headless-push-content');
+// Without --token-file the local Hostinger MCP server mints the token, loaded only then: a skill copy
+// without it (the Hostinger plugin's) passes the file instead.
+if (!saved) {
+  const local = await import('./hostinger-mcp.mjs').catch(() => finish(1, {
+    ok: false,
+    error: 'this skill copy has no local Hostinger MCP server to mint the token: call wordpress_installations_jwt-token through your Hostinger tools and run again with --token-file (steps/04-content-model/wordpress/SKILL.md)',
+  }));
+  localMcp = local.connect('headless-push-content');
+}
+// A saved token is used once: when the site refuses it, the agent mints a fresh one and runs again.
 const mint = async () => {
-  const { data, error } = await localMcp.execute('wordpress_installations_jwt-token', { username, software });
-  if (error || !data?.token) throw new Error(`couldn't mint the installation token: ${error ?? 'no token in the reply'}`);
+  let data = saved;
+  saved = null;
+  if (!data && !localMcp) throw new Error('the token from --token-file expired or was refused: call wordpress_installations_jwt-token again and re-run with its reply');
+  if (!data) {
+    const minted = await localMcp.execute('wordpress_installations_jwt-token', { username, software });
+    if (minted.error || !minted.data?.token) throw new Error(`couldn't mint the installation token: ${minted.error ?? 'no token in the reply'}`);
+    data = minted.data;
+  }
   return { token: data.token, url: overHttps(data.mcp_url ?? site.urls?.wp_mcp) };
 };
 const wp = await openSite(mint).catch((e) => finish(2, { ok: false, error: `couldn't open the site's WP MCP: ${e.message}`, fallback: FALLBACK }));

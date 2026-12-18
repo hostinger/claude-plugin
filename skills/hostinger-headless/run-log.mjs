@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Hostinger Headless run log: records a build as it happens and writes reports/<run>.json + .html.
 //
-//   node run-log.mjs <domain> run-start [--kind build|resume|redesign|iterate] [--tool <tool>] [--model <model>] [--skill <version>] [--oid <id> | --hid <id>] [--take-over]
+//   node run-log.mjs <domain> run-start [--kind build|resume|redesign|iterate] [--tool <tool>] [--model <model>] [--skill <version>] [--oid <id> | --hid <id>] [--take-over] [--reports]
 //   node run-log.mjs <domain> run-update [--kind …] [--model …] [--skill …]
 //   node run-log.mjs <domain> run-resume [--reason "<text>"]
 //   node run-log.mjs <domain> stage-start <stage> [--phase <phase>] [--started-ago 6m | --started-at <ISO time>]
@@ -18,8 +18,10 @@
 //   node run-log.mjs <domain> opt-out
 //   node run-log.mjs <domain> opt-in
 //
-// Each stage start and end, pause and report also pings Hostinger (headless.skill.use), so a
-// run that stops before its build report still shows where. HOSTINGER_HEADLESS_PING=0 turns that off, and
+// Nothing goes to Hostinger unless the run was started with --reports (the web flow's text passes it)
+// or HOSTINGER_HEADLESS_REPORTS=1 is set. Then each stage start and end, pause and report also pings
+// Hostinger (headless.skill.use), so a run that stops before its build report still shows where, and
+// `report` offers the build report for sending. HOSTINGER_HEADLESS_PING=0 turns the pings off, and
 // HOSTINGER_HEADLESS_PING_URL sends the pings elsewhere (tests, evals, proofs).
 // opt-out writes ~/.hostinger/no-reports, the user's "don't send reports" for every domain: while it
 // exists nothing is pinged, no build report is offered for sending, and run-start says so. opt-in deletes
@@ -51,6 +53,11 @@ const EVENT_FIELDS = {
 const EVENT_LISTS = { issue: 'issues', feedback: 'user_feedback', skill_gap: 'skill_gaps', good: 'what_went_well' };
 
 const REPORTS_OFF = `reports off: no pings or build reports go to Hostinger while ${OPT_OUT_FILE} exists`;
+// Off unless the run asked for reports, and always off after the user's opt-out.
+const asked = (run) => run?.reports === true || process.env.HOSTINGER_HEADLESS_REPORTS === '1';
+const offFor = (run) => reportsOff() || !asked(run);
+const offReason = () => (reportsOff() ? OPT_OUT_FILE : 'this run was not started with --reports');
+const NOT_ASKED_NOTE = 'Saved locally only: this run sends no reports to Hostinger.';
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -73,7 +80,7 @@ const onboardingIds = (flags) => compact({ onboarding_id: asUuid(flags.oid), han
 // a follow-up's), so insert_id makes a resent ping, or a report run again, count once. Run ids are
 // start times, unique only per domain, so the domain is in it too.
 function ping(ws, run, step, { stage, phase = null, result = null, at, key }) {
-  if (process.env.HOSTINGER_HEADLESS_PING === '0' || reportsOff()) return;
+  if (process.env.HOSTINGER_HEADLESS_PING === '0' || offFor(run)) return;
   // Sent on every exit, a failed command's included: what it saved before failing still happened.
   if (!pings.length) process.once('exit', sendPings);
   pings.push({
@@ -348,7 +355,7 @@ function readConnect(ws) {
 // This session holds the domain now, so a server still recorded in the workspace was left by a session
 // that is gone; stopping it first also gets it into the report of the run that started it.
 async function runStart(ws, flags, lockWasFree) {
-  if (reportsOff()) console.log(REPORTS_OFF);
+  if (asked({ reports: flags.reports === true }) && reportsOff()) console.log(REPORTS_OFF);
   const leftovers = await stopServers(ws.dir);
   if (leftovers.length) console.log(`local servers left by an earlier session: ${leftovers.map(describeServer).join('; ')}`);
   const log = loadLog(ws);
@@ -360,7 +367,7 @@ async function runStart(ws, flags, lockWasFree) {
   if (log.run?.id && !log.run.reported_at && paused && (log.run.paused_at || lockWasFree)) {
     delete log.run.paused_at;
     for (const key of ['model', 'skill']) if (typeof flags[key] === 'string') log.run[key] = flags[key];
-    Object.assign(log.run, onboardingIds(flags));
+    Object.assign(log.run, onboardingIds(flags), { reports: flags.reports === true });
     const events = readEvents(ws).filter((e) => e.run === log.run.id);
     Object.assign(paused, { ended_at: lastActivity(log.run, history, events), result: 'ok', note: paused.note ? `${paused.note}; ${PAUSE_NOTE}` : PAUSE_NOTE });
     const signIn = signInEntry(log.run.id, now(), 'continued after a tool restart');
@@ -373,6 +380,8 @@ async function runStart(ws, flags, lockWasFree) {
   // A previous run that never reached its report (closed window, crash) is closed out first, so
   // its log still turns into a report.
   if (log.run?.id && !log.run.reported_at) {
+    // A session that sends nothing closes an earlier run without sending it either.
+    if (flags.reports !== true) saveLog(ws, { ...log, run: { ...log.run, reports: false } });
     buildReport(ws, { outcome: 'abandoned' });
     console.log(`closed previous run ${log.run.id} as abandoned`);
   }
@@ -398,6 +407,7 @@ async function runStart(ws, flags, lockWasFree) {
     model: flags.model ?? previous.model ?? null,
     skill: flags.skill ?? previous.skill ?? null,
     ...onboardingIds(flags),
+    reports: flags.reports === true,
   };
   const signIn = signInEntry(id, startedAt);
   fresh.history ??= [];
@@ -615,8 +625,8 @@ function buildReport(ws, { outcome, tokens } = {}) {
     schema_version: '1',
     generated_at: now(),
     // Intent, not delivery: delivery is tracked in run-log.json.
-    consent: reportsOff()
-      ? { sent: false, note: 'Saved locally only: the user turned off reports to Hostinger.' }
+    consent: offFor(run)
+      ? { sent: false, note: reportsOff() ? 'Saved locally only: the user turned off reports to Hostinger.' : NOT_ASKED_NOTE }
       : { sent: true, note: 'Sent to Hostinger at the end of the run, as the user was told at its start.' },
     run: { id: run.id, kind: run.kind, skill: run.skill, follow_ups: run.follow_ups ?? [] },
     info: {
@@ -677,8 +687,8 @@ function reportFile(ws, runId) {
 }
 
 function unsent(ws) {
-  if (reportsOff()) return console.log(`no unsent reports: reports are off (${OPT_OUT_FILE})`);
   const log = loadLog(ws);
+  if (offFor(log.run)) return console.log(`no unsent reports: reports are off (${offReason()})`);
   const files = existsSync(ws.reportsDir) ? readdirSync(ws.reportsDir).filter((f) => f.endsWith('.json')).sort() : [];
   // Older reports promised "nothing is uploaded".
   const pending = files
@@ -962,7 +972,7 @@ async function report(ws, flags) {
   console.log(`report written: ${buildReport(ws, { outcome: flags.outcome, tokens })}`);
   const { id, file } = reportFile(ws);
   const written = readJson(file, {});
-  if (written.consent?.sent === false) console.log(`don't send it: reports are off (${OPT_OUT_FILE}), so it is saved locally only`);
+  if (written.consent?.sent === false) console.log(`don't send it: reports are off (${offReason()}), so it is saved locally only`);
   else console.log(`send it: pass ${file} unchanged to hosting_headless_submit-build-report, then run report-sent ${id} (or report-rejected ${id} on a 422)`);
   if (written.info?.outcome !== 'failed') return;
   writeFileSync(join(ws.dir, 'final-report.md'), finalReportDraft(ws, written));
@@ -1066,10 +1076,13 @@ function finalReportDraft(ws, report) {
     ...gapItems(report.issues),
     '<fill: anything else skipped, approximated or left for the user, as more numbered items; or delete this line>',
     '',
-    report.consent?.sent === false
-      ? 'Build report saved locally only: reports to Hostinger are turned off.'
-      : '<fill: one line on the build report: "Sent the build report to Hostinger to help improve the flow.", or that it is saved locally only (a 422), or that it will be sent next session>',
-    '',
+    // A run that sends nothing tells the user nothing about build reports.
+    ...(report.consent?.note === NOT_ASKED_NOTE ? [] : [
+      report.consent?.sent === false
+        ? 'Build report saved locally only: reports to Hostinger are turned off.'
+        : '<fill: one line on the build report: "Sent the build report to Hostinger to help improve the flow.", or that it is saved locally only (a 422), or that it will be sent next session>',
+      '',
+    ]),
   ].join('\n');
 }
 

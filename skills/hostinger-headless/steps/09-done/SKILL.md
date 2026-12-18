@@ -220,15 +220,6 @@ node <skill>/run-log.mjs <domain> unsent && \
 node <skill>/run-log.mjs <domain> report --outcome <live|stopped> [--tokens '<json>']
 ```
 
-`unsent` lists earlier runs' build reports that still have to go, usually none: they went out after the
-user's first reply, unless this run had none. Send any it lists first, one try each, the same way as this
-run's; skip this run's own id there.
-
-Then send this run's report to Hostinger as *Run log and build report* in the top-level `SKILL.md` says (for changes asked
-after this report, see *Follow-ups continue the run* there), and tell the user in one line: "Sent the build report to Hostinger to help improve
-the flow." On a 422 say it's saved locally only; on any other failure say it'll be sent next session.
-When `report` says "don't send it", send nothing and say in one line that the build report is saved
-locally only, as the user asked.
 
 **On a failed run** the done stage doesn't run, so leave out `stage-end done ok`:
 
@@ -240,9 +231,8 @@ node <skill>/run-log.mjs <domain> report --outcome failed [--tokens '<json>']
 
 Besides the build report, it prints the final report as a draft, with the *Steps completed* table, the
 links it can build, *Where state lives* and the failure's *Gaps / follow-ups* items filled in from the
-run log, and saves it to `~/.hostinger/<domain>/final-report.md`. Send the build report to Hostinger as
-above; `report-sent` (or `report-rejected`) prints the draft again, and when you call neither, read
-`final-report.md` again. Then fill in each `<fill: …>` (its last line is the one about the build
+run log, and saves it to `~/.hostinger/<domain>/final-report.md`.
+Then fill in each `<fill: …>` (its last line is the one about the build
 report), keep every other line as written (no rows added or reworded, no sections of your own: anything
 more is a numbered *Gaps / follow-ups* item), and send it as your final message.
 

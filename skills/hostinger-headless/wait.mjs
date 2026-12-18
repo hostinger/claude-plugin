@@ -9,12 +9,11 @@
 //   node wait.mjs pocketbase <domain>         # https://<domain>/api/health serves 200 (http:// while SSL is pending)
 //   any of them: [--timeout 10m]
 //
-// It talks to the local Hostinger MCP server, which reuses the sign-in from the connect step. Progress
-// goes to stderr; stdout is one JSON line. Exit 0 when done, 1 when the job failed, timed out or hit an
-// error retrying can't fix (the JSON says which), 2 when it couldn't run (`fallback` names the
-// operation to poll by hand instead).
-
-import { connect } from './hostinger-mcp.mjs';
+// setup, cms and build talk to the local Hostinger MCP server, which reuses the sign-in from the connect
+// step; a skill copy without it (the Hostinger plugin's) exits 2 at once. Progress goes to stderr;
+// stdout is one JSON line. Exit 0 when done, 1 when the job failed, timed out or hit an error retrying
+// can't fix (the JSON says which), 2 when it couldn't run (`fallback` and `params` name the call to
+// poll through the agent's own Hostinger tools instead).
 
 const log = (message) => process.stderr.write(`wait: ${message}\n`);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -100,9 +99,10 @@ const KINDS = {
     args: [],
     timeout: '10m',
     fallback: 'hosting_websites_list-setups',
+    params: ({ domain }) => ({ domain }),
     run: (mcp, { domain }, timeoutMs) =>
       poll('setup', timeoutMs, async () => {
-        const reply = await mcp.execute('hosting_websites_list-setups', { domain });
+        const reply = await mcp.execute('hosting_websites_list-setups', KINDS.setup.params({ domain }));
         const { data, error } = reply;
         if (error) return { status: `list-setups: ${error}`, terminal: isTerminal(reply) };
         const [row] = rowsFor(data, domain);
@@ -116,10 +116,11 @@ const KINDS = {
     args: ['username'],
     timeout: '5m',
     fallback: 'wordpress_installations_list',
+    params: ({ domain, username }) => ({ username, domain, ownership: 'all' }),
     // The list can lag a few seconds behind the install finishing and answer [], so an empty list is a wait.
     run: (mcp, { domain, username }, timeoutMs) =>
       poll('cms', timeoutMs, async () => {
-        const reply = await mcp.execute('wordpress_installations_list', { username, domain, ownership: 'all' });
+        const reply = await mcp.execute('wordpress_installations_list', KINDS.cms.params({ domain, username }));
         const { data, error } = reply;
         if (error) return { status: `installations: ${error}`, terminal: isTerminal(reply) };
         const rows = rowsFor(data, domain).filter((r) => r.directory === 'cms');
@@ -133,10 +134,11 @@ const KINDS = {
     args: ['buildUuid'],
     timeout: '15m',
     fallback: 'hosting_get-deployment',
+    params: ({ domain, buildUuid }) => ({ domain, buildUuid }),
     run: async (mcp, { domain, buildUuid }, timeoutMs) => {
       const started = Date.now();
       const build = await poll('build', timeoutMs, async () => {
-        const reply = await mcp.execute('hosting_get-deployment', { domain, buildUuid });
+        const reply = await mcp.execute('hosting_get-deployment', KINDS.build.params({ domain, buildUuid }));
         const { data, error } = reply;
         if (error) return { status: `get-deployment: ${error}`, terminal: isTerminal(reply) };
         const state = data?.build?.state;
@@ -179,7 +181,15 @@ if (!spec || !domain || rest.length < spec.args.length) fail(`usage: ${usage} [-
 const params = { domain, ...Object.fromEntries(spec.args.map((a, i) => [a, rest[i]])) };
 const timeoutMs = duration(flags.timeout ?? spec.timeout);
 fallback = spec.fallback ?? null;
-const mcp = spec.fallback ? connect('headless-wait') : null;
+// Loaded only for the waits that need it: a skill copy without it still runs live and pocketbase.
+const mcp = fallback
+  ? (await import('./hostinger-mcp.mjs').catch(() => finish(2, {
+    ok: false,
+    error: `this skill copy has no local Hostinger MCP server: poll ${fallback} through your Hostinger tools (SKILL.md, Waiting on Hostinger)`,
+    fallback,
+    params: spec.params(params),
+  }))).connect('headless-wait')
+  : null;
 const result = await spec.run(mcp, params, timeoutMs).catch((e) => fail(e.message));
 mcp?.close();
 finish(result.ok ? 0 : 1, { wait: kind, domain, ...result });
