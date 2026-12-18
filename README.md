@@ -66,6 +66,13 @@ version straight from here:
 /plugin install hostinger@hostinger
 ```
 
+A weekly `listing-drift` workflow checks that lag. When the oldest change on
+`main` missing from the official marketplace is over 7 days old, or the listing
+can't be read, it opens an issue labelled `listing-drift` naming the listed
+commit and the open bump PR in `anthropics/claude-plugins-official`, assigned
+to Arnas Donauskas, who relays the request to Anthropic support. It closes the issue once the listing catches up. Run it locally with
+`DRY_RUN=1 GH_TOKEN=$(gh auth token) node scripts/check-listing-drift.mjs`.
+
 ## Authentication
 
 Sign in through your browser once: run `/mcp`, pick **hostinger** and choose
