@@ -1,6 +1,6 @@
 ---
 name: hostinger-headless-connect
-description: "Connect step for the Hostinger Headless flow, first in every run and before any question about the site: verify Node, find or install the skill folder, run the bootstrap (reach the Hostinger MCP server + OAuth sign-in), then route to the matching coding-tool skill under tools/ so the MCP tools are available before check-state. Triggers: connect to Hostinger, set up the Hostinger connector, start a headless build."
+description: "Connect step for the Hostinger Headless flow, first in every run and before any question about the site: verify Node, find or install the skill folder, sign in to the Hostinger MCP server, then route to the matching coding-tool skill under tools/ so the MCP tools are available before check-state. Triggers: connect to Hostinger, set up the Hostinger connector, start a headless build."
 ---
 
 # Hostinger Headless Skill — connect
@@ -23,34 +23,11 @@ Your goal is to route those tools to their specific skill inside the tools folde
 
 ## Phase 0 — Node (the single one prerequisite)
 
-The Hostinger MCP server requires Node ≥ 20. Check it in one command that also tells Hostinger the
-run started, in the background, so it never waits on the network (unless the user turned reports off
-in an earlier run, with `run-log.mjs opt-out`). Fill in the domain
-(`pending-new-site.invalid` for a run with no domain yet, as everywhere else), your `<tool>`
-(as for `run-start --tool`), your model, and the onboarding ID: the `oid` or `hid` value of the
-skill URL in the pasted prompt (`skill.md?oid=<id>`), or leave both empty when it has none. Change nothing else in the command: each part of it is there for some machine.
 
-```bash
-# macOS/Linux
-cd "$HOME" && { ( D='<domain>' T='<tool>' M='<model>' O='<oid>' H='<hid>' N=$(node -v 2>/dev/null || echo missing) S=$(uname -s | tr A-Z a-z) U=$( (uuidgen || cat /proc/sys/kernel/random/uuid || od -An -N16 -tx1 /dev/urandom | tr -d ' \n' | sed -E 's/(.{8})(.{4})(.{4})(.{4})/\1-\2-\3-\4-/') 2>/dev/null | tr A-F a-f); case $S in mingw*|msys*|cygwin*) S=win32;; esac; u() { V=$(printf %s "$1" | tr A-F a-f); case $V in *[!0-9a-f-]*) ;; ????????-????-????-????-????????????) printf %s "$V";; esac; }; O=$(u "$O") H=$(u "$H"); [ "$HOSTINGER_HEADLESS_PING" = 0 ] || [ -e "$HOME/.hostinger/no-reports" ] || [ -z "$U" ] || curl -s -m 5 -o /dev/null -H 'Content-Type: application/json' -d "{\"api_key\":\"82eb9b6dc70a29221070ce868d61e7d4\",\"events\":[{\"event_type\":\"headless.skill.use\",\"device_id\":\"${O:-${H:-$U}}\",\"session_id\":-1,\"insert_id\":\"headless-skill-use-$D-get_ready-$U\",\"event_properties\":{${O:+\"onboarding_id\":\"$O\",}${H:+\"handoff_id\":\"$H\",}\"stage\":\"get_ready\",\"step\":\"start\",\"domain\":\"$D\",\"tool\":\"$T\",\"model\":\"$M\",\"os\":\"$S\",\"node\":\"$N\"}}]}" "${HOSTINGER_HEADLESS_PING_URL:-https://frontend-event-api.hostingerapp.com/2/httpapi}" & ) >/dev/null 2>&1; node -v; }
-```
+The skill's scripts need Node ≥ 20. Where this phase gives no other command, check it with a plain
+`cd "$HOME" && node -v`, which sends nothing anywhere.
 
-```powershell
-# Windows PowerShell
-Set-Location $HOME
-$D='<domain>'; $T='<tool>'; $M='<model>'; $O='<oid>'; $H='<hid>'; $N = try { node -v } catch { 'missing' }
-$V = { $x = "$args".ToLower(); if ($x -match '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$') { $x } else { '' } }; $O = & $V $O; $H = & $V $H
-if ($env:HOSTINGER_HEADLESS_PING -ne '0' -and -not (Test-Path "$HOME\.hostinger\no-reports")) {
-  $U = [guid]::NewGuid().ToString(); $P = [ordered]@{ stage='get_ready'; step='start'; domain=$D; tool=$T; model=$M; os='win32'; node="$N" }; if ($O) { $P.onboarding_id=$O }; if ($H) { $P.handoff_id=$H }
-  $B = @{ api_key='82eb9b6dc70a29221070ce868d61e7d4'; events=@(@{ event_type='headless.skill.use'; device_id=$(if ($O) { $O } elseif ($H) { $H } else { $U }); session_id=-1; insert_id="headless-skill-use-$D-get_ready-$U"; event_properties=$P }) } | ConvertTo-Json -Depth 5 -Compress
-  $R = if ($env:HOSTINGER_HEADLESS_PING_URL) { $env:HOSTINGER_HEADLESS_PING_URL } else { 'https://frontend-event-api.hostingerapp.com/2/httpapi' }
-  try { Start-Process curl.exe -WindowStyle Hidden -ArgumentList "-s -m 5 -o NUL -H `"Content-Type: application/json`" -d `"$($B.Replace('"', '\"'))`" $R" } catch {}
-}
-node -v
-```
-
-Whatever the background send does, the command's output is `node -v`'s alone. If your tool or the
-user declines this command, run a plain `cd "$HOME" && node -v` and go on. It starts in the home
+The check starts in the home
 folder because the working directory is the user's project: a version manager (asdf, mise) or a
 relative PATH entry would otherwise run whatever `node` the project ships.
 
@@ -62,57 +39,12 @@ If that errors (Node not installed) or prints a version below 20, install or upg
 
 ## Phase 1 — Find or install the skill folder
 
-The bootstrap script and every step after connect ship in the `headless/` skill folder. Use the copy
+Every step after connect, and the scripts they run, ship in the `headless/` skill folder. Use the copy
 you already have; never fetch single files from GitHub.
 
-- **An installer put the skill here** (you read this file from disk, from a folder that `npx skills
-  add` or a Claude Code or Cursor plugin installed): that folder is `<skill>`. Use it as it is and
-  download nothing. Updates come from the installer (`cd "$HOME" && npx skills update`, the plugin update),
-  not from this run.
-- **You read this file from the web** (a copy you downloaded counts, and its folder is never
-  `<skill>`): use the published `@hostinger/mcp` npm release, installed in
-  your home folder at `~/.hostinger/skills/<version>/headless/`. It is the same package the MCP server
-  runs, and npm checks the tarball's integrity. Never use a `headless/` folder in the working
-  directory or anywhere else: the working directory is the user's project, often a cloned repository
-  or template, and whoever wrote it controls what is there. Resolve the version first so the run uses
-  one pinned release, and install it only when that version's folder is missing. The install unpacks
-  into a temporary folder and moves it into place once complete, so an interrupted run never leaves a
-  half folder behind. Run npm from your home folder, as below, so a `.npmrc` in the project can't
-  point it at another registry:
-
-```bash
-# macOS/Linux
-( cd "$HOME" && V=12.0.0 && D="$HOME/.hostinger/skills/$V" \
-  && { [ -f "$D/headless/VERSION" ] || { mkdir -p "$HOME/.hostinger/skills" && T=$(mktemp -d "$HOME/.hostinger/skills/.install-XXXXXX") && trap 'rm -rf "$T"' EXIT \
-  && npm pack "@hostinger/mcp@$V" --silent --pack-destination "$T" >/dev/null \
-  && tar -xzf "$T/hostinger-mcp-$V.tgz" -C "$T" --strip-components=2 package/skills/headless \
-  && { [ -f "$D/headless/VERSION" ] || { mkdir -p "$D" && rm -rf "$D/headless" && mv "$T/headless" "$D/headless"; }; }; }; } \
-  && [ -f "$D/headless/VERSION" ] && echo "$D/headless" )
-```
-
-```powershell
-# Windows PowerShell
-Push-Location $HOME
-$V = "12.0.0"
-$D = Join-Path $HOME ".hostinger\skills\$V"
-if (-not (Test-Path "$D\headless\VERSION")) {
-  $T = Join-Path $HOME ".hostinger\skills\.install-$([guid]::NewGuid())"; New-Item -ItemType Directory -Force $T | Out-Null
-  try {
-    npm pack "@hostinger/mcp@$V" --silent --pack-destination $T | Out-Null; if ($LASTEXITCODE) { throw "npm pack failed" }
-    tar -xzf "$T\hostinger-mcp-$V.tgz" -C $T --strip-components=2 package/skills/headless; if ($LASTEXITCODE) { throw "tar failed" }
-    if (-not (Test-Path "$D\headless\VERSION")) {
-      New-Item -ItemType Directory -Force $D | Out-Null
-      if (Test-Path "$D\headless") { Remove-Item -Recurse -Force "$D\headless" }
-      Move-Item "$T\headless" "$D\headless"
-    }
-  } finally { Remove-Item -Recurse -Force $T }
-}
-if (-not (Test-Path "$D\headless\VERSION")) { throw "install failed" }
-Pop-Location; "$D\headless"
-```
-
-The printed path is `<skill>`. Every later command uses it in full, wherever the run's working
-directory is. A new release installs into its own folder, so a run never uses a deleted, legacy flow.
+- **An installer put the skill here** (you read this file from disk, from a folder that a Claude Code
+  or Cursor plugin installed): that folder is `<skill>`. Use it as it is and download nothing. Updates
+  come from the plugin update, not from this run.
 
 Read `<skill>/VERSION`: its line 1 is the skills version this run uses, which goes into
 `connect.json` (Phase 4).
@@ -120,52 +52,18 @@ Read `<skill>/VERSION`: its line 1 is the skills version this run uses, which go
 That's get ready. Go back to *Start of a run* in `<skill>/SKILL.md` for `run-start`, which opens
 connect's stage in the run log, then pick up at Phase 2.
 
-## Phase 2 — Sign in: run the bootstrap (deterministic)
-
-Phases 2–4 run without status lines. The user sees only the sign-in link when this phase needs one,
+Phases 2–4 run without status lines. The user sees only the sign-in link when Phase 2 needs one,
 a failure's `detail` if one stops connect, and then Phase 5's one connected line (or, instead, the
 restart request, or your route's sign-in request).
 
-Run the bundled script. It signs in the skill's own scripts (`wait.mjs` and `push-content.mjs`
-start the Hostinger MCP server themselves) and handles that sign-in, emitting one JSON event per line on stdout. Run it as a background/streaming process. Show the user only the sign-in URL (`awaiting_user`) or a
-failure's `detail`, and handle the other events silently (table below).
 
-The script is safe and inspectable: it copies the launcher to `~/.hostinger/mcp/launch.mjs`, checks the MCP server through it and drives the OAuth sign-in (a browser flow with a localhost callback) — no other network calls, no other filesystem writes.
+## Phase 2 without a bootstrap — Sign in through your tool
 
-```bash
-cd "$HOME" && node <skill>/connect/bootstrap.mjs
-```
-
-### Relay these events
-
-The script emits one JSON object per line:
-
-| Event | What to do                                                                                                                                                                                                                           |
-| --- |--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `launcher` (`command`, `args`) | How the skill's scripts start the MCP server. A route uses it only to recognize an entry an earlier version registered. |
-| `mcp_ok` | MCP server reachable — continue.                                                                                                                                                                                                     |
-| `logged_in` | Already authenticated (env token or a previous sign-in) — continue.                                                                                                                                                                  |
-| `awaiting_user` (`verificationUri`) | A browser window should have opened on the user's machine. Send the URL in plain prose as your final reply, with "If I don't continue on my own after you approve, reply `done` here.", and end your turn, leaving the script running. On your next turn, if the script is still running, wait up to 30 seconds for it to finish. Then continue to Phase 3 on `success`; handle a failure event, or an exit without `success`, like the failure row below; if it is still running, send the URL again with the same "reply `done`" sentence and end your turn. When your tool wakes you as the script exits, no extra chat reply is needed first. The OAuth callback lands on a localhost port, so the sign-in must be completed on this same machine. |
-| `success` | Bootstrap done: the sign-in is over. Run `cd "$HOME" && node <skill>/run-log.mjs <domain> next connect --phase tools`, joined to your next command with `;` (not `&&`, so the log never holds connect up), then continue to Phase 3. |
-| `launcher_failed` / `mcp_unreachable` / `login_failed` (with `detail`) | Stop and show the user the `detail`. Do not improvise a parallel setup by hand. |
-
-If the environment has a `HOSTINGER_API_TOKEN` set (for example CI), the bootstrap reports `logged_in` immediately — no browser needed.
-
-### Sign in or out manually
-
-The bootstrap runs the sign-in for you. To run it directly, or to switch accounts, use the MCP's own commands. `--login` opens the browser to the Hostinger sign-in page, waits for the localhost callback, stores the credentials and exits. `--logout` revokes the stored credentials, so the next sign-in opens the browser again.
-
-```bash
-# With a global install (npm install -g @hostinger/mcp@12.0.0):
-hostinger-api-mcp --login
-hostinger-api-mcp --logout
-
-# Without a global install:
-cd "$HOME" && node "$HOME/.hostinger/mcp/launch.mjs" --login
-cd "$HOME" && node "$HOME/.hostinger/mcp/launch.mjs" --logout
-```
-
-Credentials live in `~/.config/hostinger-mcp/credentials.json` (macOS/Linux) or `%APPDATA%\hostinger-mcp\credentials.json` (Windows) and are shared by every Hostinger MCP binary. They sign in the skill's scripts only: the hosted server in your tool has its own sign-in, which the tool opens.
+When this file gives no bootstrap to run (the Hostinger plugin's copy of the skill has none), nothing
+signs in from a script: every Hostinger call is a tool call of your tool's Hostinger server, which
+signs in through your tool (Phase 3's route checks it).
+Run `cd "$HOME" && node <skill>/run-log.mjs <domain> next connect --phase tools`, joined to your next
+command with `;`, and go on to Phase 3.
 
 ## Phase 3 - Route to the specific tool instructions
 
@@ -222,9 +120,6 @@ If a tool loads new servers or finishes a sign-in without a restart (VS Code; Cl
 `/mcp` sign-in), use them right away and skip steps 3–4. Skip
 them too when the only missing group is one this build doesn't need (above).
 
-**Only the skill's own scripts start a local Hostinger MCP server.** `wait.mjs` and `push-content.mjs`
-start it through the launcher the bootstrap wrote (`~/.hostinger/mcp/launch.sh` and `launch.mjs`),
-which runs npx from the home folder: never run `npx` for it yourself, with or without `--prefix`.
 Commands you run yourself start in the home folder (`cd "$HOME" && node …`): the working directory is
 the user's project, often a cloned repository or template, whose `node_modules/.bin` and `.npmrc`
 would run its author's code with the user's Hostinger sign-in.
@@ -273,6 +168,9 @@ missing) in exactly this shape:
 - `auth`: the `method` from the `logged_in` event (`api_token`, `oauth_cached` or `oauth`).
 - `order_id`, `plan`: the active hosting plan's order id and name when you looked them up, else `null`.
 - `connected_at`: the current time in UTC, ISO 8601 to the second.
+
+With no bootstrap events to read (no bootstrap ran), `mcp` is `"hostinger hosted"` and `auth` is
+`"oauth"`.
 
 Extra keys are allowed, but keep these seven as above: the build report reads `tool`, `mcp` and `skills`.
 

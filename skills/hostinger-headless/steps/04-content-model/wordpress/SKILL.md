@@ -81,13 +81,29 @@ else is refused, with the field named.
 cd "$HOME" && node <skill>/push-content.mjs <domain>
 ```
 
-It mints the token itself (never printed), removes WordPress's "Hello world!" post and "Sample Page",
-then creates the site title, terms, images, pages, posts with their featured images, the menu, the
+It mints the token itself (never printed), or reads it from `--token-file` (below), removes
+WordPress's "Hello world!" post and "Sample Page", then creates the site title, terms, images, pages, posts with their featured images, the menu, the
 Yoast fields and the store, each looked up first, so a re-run reuses what exists and updates pages,
 posts and products to match the file. Then it checks the result over public `wp/v2` and the Store API
 (every slug and SKU there once, featured images set, no duplicate uploads), and writes the id map into
 `content-model.md` under `## Created in WordPress` and `## Created in WooCommerce`. Progress goes to
 stderr; stdout is one JSON line with `counts`, `verify` and `ids`.
+
+**When it can't mint the token itself** (exit 1 naming `--token-file`: the skill copy has no local
+Hostinger MCP, such as the Hostinger plugin's), call
+`wordpress_installations_jwt-token { username, software: <site.json wordpress.install_id> }` through
+your Hostinger tools (a 500 is the *`jwt-token` 500 that succeeded* quirk), then, in
+one command, write its JSON reply, unchanged, to a file only the user can read and run the push with
+it. The push reads the file and deletes it at once, whatever happens next; never print or keep the
+token anywhere else:
+
+```bash
+cd "$HOME" && (umask 077 && cat > "$HOME/.hostinger/<domain>/wp-token.json") <<'EOF' && cd "$HOME" && node <skill>/push-content.mjs <domain> --token-file "$HOME/.hostinger/<domain>/wp-token.json"
+<the jwt-token reply>
+EOF
+```
+
+A re-run needs a fresh reply, the same way.
 
 | Exit | Meaning | Do |
 |---|---|---|
@@ -95,6 +111,7 @@ stderr; stdout is one JSON line with `counts`, `verify` and `ids`.
 | `1` with `invalid` or `error` | The call or a file is wrong; nothing was pushed | Fix what it names and re-run |
 | `1` with `failed` | Those items failed; the rest is in | Fix the cause the `error` names and re-run. If the same item fails twice, create just that item with [`by-hand.md`](by-hand.md) |
 | `2` | It couldn't reach the site (sign-in, the site's MCP, a missing ability); `error` says why | Push with [`by-hand.md`](by-hand.md) |
+| `1` or `2` naming `--token-file` | There's no local Hostinger MCP to mint the token, or the token file was missing, readable by others, or its token expired | Call `wordpress_installations_jwt-token` again and re-run with the fresh reply |
 
 A run cut short (a tool timeout, a kill) is safe to repeat: just run it again. A push that still fails
 after two real fixes stops as *Stop a fix loop after two fixes* in the top-level `SKILL.md` says.

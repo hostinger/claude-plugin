@@ -2,8 +2,7 @@
 
 Deploy, manage and monitor your Hostinger services directly from Claude Code.
 
-Runs as a **remote MCP server** — there is nothing to install on your machine. No
-Node.js, no npm, no local server process.
+Runs as a **remote MCP server** with browser (OAuth) sign-in.
 
 ## What's included
 
@@ -28,7 +27,7 @@ Plus seven **web hosting skills** for Shared, Cloud and Agency plans:
 | `connect-domain` | Attach a domain, point DNS without losing email records, install SSL |
 | `deploy-to-hosting` | Deploy static sites, Node.js apps, PHP apps, WordPress plugins and themes; Git auto-deploy, environment variables, databases |
 | `maintain-wordpress` | Updates and vulnerability checks across one or all WordPress sites |
-| `audit-hosting` | Read-only review of the whole hosting account with a prioritised to-do list |
+| `audit-hosting` | Review of the whole hosting account with a prioritised to-do list; changes nothing |
 | `migrate-to-hosting` | Move a site from another host, tested before DNS moves |
 | `hostinger-headless` | Build a new site from a prompt, optionally with a store or a WordPress backend |
 
@@ -40,7 +39,7 @@ And five **VPS skills** for KVM plans:
 | `troubleshoot-vps` | A server that is unreachable, down, slow, out of disk or running a broken service — cause and fix, with recovery mode and restore as last resorts |
 | `provision-vps` | Pick plan, location and template, buy only after confirmation, set up or reinstall, first SSH login |
 | `secure-vps` | Firewall with only the ports in use, SSH keys instead of passwords, Monarx malware scanning, backup status |
-| `audit-vps` | Read-only review of every VPS with a prioritised to-do list |
+| `audit-vps` | Review of every VPS with a prioritised to-do list; changes nothing |
 
 Every VPS skill asks before an action that stops, wipes, overwrites or deletes,
 and before a purchase.
@@ -48,7 +47,7 @@ and before a purchase.
 The agent picks the right one from your request; you can also name a skill. The
 skills come from [hostinger/mcp](https://github.com/hostinger/mcp)
 and are synced into `skills/` with `node scripts/sync-skills.mjs` — change them
-upstream, not here. The sync pins `@hostinger/mcp` to the release the skills came from.
+upstream, not here. The sync drops text between `<!-- omit-in-plugin -->` markers (web flow only).
 
 ## Installation
 
@@ -114,34 +113,7 @@ destructive steps that overwrite a site's contents.
 
 ## Usage data
 
-The `hostinger-headless` skill sends Hostinger data about its own runs, to improve the
-flow. The other skills don't.
-
-- **Usage pings**, when a stage of the build starts, pauses or ends: the stage and its
-  result, the site's domain, your coding tool and model, the operating system and Node.js
-  version, and a random ID (or the ID of the Hostinger onboarding the run came from).
-  They go to `frontend-event-api.hostingerapp.com`.
-- **A build report**, at the end of the run: the domain and site addresses, the setup
-  used, how long each stage took, what went wrong or well, your feedback paraphrased by
-  the agent, and token usage when your tool reports it. It is sent through the Hostinger
-  connector, so it is linked to your account. A copy stays in
-  `~/.hostinger/<domain>/reports/`.
-
-The agent tells you this in its first message. A few pings are sent before that message.
-
-**To turn both off**, tell the agent "don't send reports". To turn them off before the
-first run, so that not even the first pings are sent, create this file:
-
-```bash
-mkdir -p ~/.hostinger && touch ~/.hostinger/no-reports
-```
-
-It applies to every site. Say "send reports again", or delete the file, to turn them back
-on.
-
-Separately, the skill tells hPanel which coding tool is connected and when the build is
-done, so your onboarding card updates. This is part of the setup and isn't affected by the
-setting above.
+The plugin's skills send Hostinger no usage data of their own; usage is seen server-side through the hosted MCP.
 
 ## Links
 
