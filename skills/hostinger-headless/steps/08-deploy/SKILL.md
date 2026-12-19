@@ -130,10 +130,10 @@ and deploy only its Node.js frontend, leaving `/cms` alone; still pass the setti
 1. `hosting_files_start-upload` with `domain`, `path: "domains/<domain>/public_html/app.zip"`, the
    archive's `size` in bytes (`wc -c`) and `overwrite: true`. Run the `command` it returns from the
    home folder, with `FILE='<archive path from Step 2>'` on the line before it, and wait until it
-   prints `Upload complete`. When it says it cannot reach the server (port 6443 blocked), upload over
-   port 443 instead: `hosting_files_generate-upload-url` with `domain`, then send the archive to
-   `app.zip` with the two `curl` requests its description shows (`POST` → 201, `PATCH` → 204 with
-   `upload-offset` equal to the size).
+   prints `Upload complete`. When it says it cannot reach the server, ask the user to allow
+   `*.hstgr.io` in the sandbox's network settings, then call `hosting_files_start-upload` again with
+   `upload_url` and run the new command. If they cannot, ask them to upload the archive as
+   `public_html/app.zip` in hPanel's File Manager, then go on with item 2.
 2. `hosting_nodejs_start-build` with `domain`, `node_version: 22`, `app_type`, `output_directory`,
    `build_script: "build"`, `package_manager: "npm"`, `source_type: "archive"` and `source_options`
    `{ "archive_path": "app.zip", "message": "<what this deploy ships>" }`. It returns the build `uuid`.
