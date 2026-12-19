@@ -15,6 +15,7 @@ Ship a project that already exists — on disk or in a Git repository — to a H
 | A project directory | the local `hostinger-api-mcp` server, or a shell with the Hostinger CLI; Shared and Cloud | `hosting_deploy` with `path` (step 2), or `hostinger up` (step 0) |
 | A Git repository | either server; Shared and Cloud | `hosting_deploy` with `git` (step 4) |
 | A whole local site on the hosted server | the hosted server; Shared and Cloud | `hostinger up` (step 0); without a shell, give the user that command to run |
+| One large file (an image, a video) or an archive on this machine | the hosted server; Shared and Cloud | `hosting_files_start-upload`, then run the command it returns; an archive to deploy as below ("Without the local deploy operations"), any other file as in the `edit-website-files` skill |
 | Any Agency site (Agency has no Git and no `hosting_files_upload`) | either server | Step 2: on the local server the `agency-hosting_deploy-*` operations; otherwise upload it, then deploy it ("Without the local deploy operations"), which needs a shell that can reach the file server |
 
 ## Calling the operations
@@ -78,7 +79,9 @@ Archive rules for Agency (name archives `name_YYYYMMDD_HHMMSS.zip`) and for arch
 
 ### Without the local deploy operations (Agency, archives, WordPress plugins and themes on the hosted server; Agency on either server)
 
-These steps upload from your own shell to the website's file server (`srvNNNN-files.hstgr.io`, a different host per server). A sandboxed shell without network access to it cannot run them: on Shared and Cloud use `hostinger up` (step 0), `hosting_files_upload` or a Git deploy (step 4) instead; otherwise, as on Agency, ask the user to allow that host.
+These steps upload from your own shell to the website's file server (`srvNNNN-files.hstgr.io`, a different host per server, over HTTPS). A sandboxed shell without network access to it cannot run them. On Shared and Cloud, use `hosting_files_upload` or a Git deploy (step 4) instead, or give the user the `hostinger up` command (step 0). When the user has the same file on their own computer, you can also give them the command `hosting_files_start-upload` returns, with `FILE` set to the file's path there, to run in their terminal before its token expires a few minutes later; if it stops before `Upload complete`, call the tool again with `upload_url` and give them the new command. Otherwise ask the user to allow that host in the sandbox, or to upload the file in hPanel's File Manager.
+
+On the hosted server, upload an archive or dump for a Shared or Cloud site with `hosting_files_start-upload` (described in the `edit-website-files` skill) instead of the numbered steps 1 and 2 below. Anyone can download a file in the document root by its name, so give it a name nobody can guess and keep the file's own extension: `site-RANDOM8.zip`, `app-RANDOM8.zip` or `dump-RANDOM8.sql` (`RANDOM8` as in step 3 below). The dump must be plain SQL ending in `.sql`: unpack a `.sql.gz` first. Its `path` is the document root followed by that name: usually `domains/<domain>/public_html/site-RANDOM8.zip`; for a subdomain, or when unsure, take the document root from `site_folder` of `hosting_files_info`. Once the upload is complete, go on with the table in step 3 below, with `archive_path` (or `sql_path`) set to that name alone. Delete the files once the work is done: after a static deploy whose job has succeeded (`hosting_jobs_status`), after a WordPress import once `wordpress_installations_list` shows the install with `is_valid: true`, and after a Node.js build once it is `completed` (a later rebuild then needs the archive uploaded again). Delete them with `hosting_shell_run` (`rm`, SSH); without SSH, tell the user to delete them in hPanel's File Manager. The numbered steps 1 and 2 below stay for Agency sites and for the many files of a WordPress plugin or theme.
 
 1. Get upload credentials: `hosting_files_generate-upload-url` (`username`, `domain`); Agency: `agency-hosting_files_generate-upload-url` (`website_uid`). Both return `url`, `auth_key` and `rest_auth_key`, which authenticate the upload instead of the API token.
 2. Upload each file with TUS, where `DEST` is its path in the website's storage, `URL` is step 1's `url`, and `<auth_key>` and `<rest_auth_key>` are replaced with step 1's `auth_key` and `rest_auth_key`:
@@ -94,8 +97,8 @@ curl -sS -X PATCH "$URL/$DEST?override=true" -H "X-Auth: <auth_key>" -H "X-Auth-
 
 | Project | `DEST` | Then |
 | --- | --- | --- |
-| Static or PHP | `site.zip` | `hosting_websites_deploy-static-site-archive` with `archive_path: "site.zip"` |
-| Node.js | `app.zip` | `hosting_nodejs_build-settings-from-archive` with `archive_path: "app.zip"`, then `hosting_nodejs_start-build` with those settings, `source_type: "archive"`, `source_options.archive_path: "app.zip"` and `source_options.message` summarizing what this deploy changes, written like a commit message |
+| Static or PHP | `site-RANDOM8.zip` | `hosting_websites_deploy-static-site-archive` with `archive_path: "site-RANDOM8.zip"`, then poll the `job_id` it returns with `hosting_jobs_status` |
+| Node.js | `app-RANDOM8.zip` | `hosting_nodejs_build-settings-from-archive` with `archive_path: "app-RANDOM8.zip"`, then `hosting_nodejs_start-build` with those settings, `source_type: "archive"`, `source_options.archive_path: "app-RANDOM8.zip"` and `source_options.message` summarizing what this deploy changes, written like a commit message |
 | WordPress plugin | every file, as `wp-content/plugins/SLUG-RANDOM8/<path in the plugin>` | `wordpress_plugins_deploy` with `slug` and `plugin_path: "SLUG-RANDOM8"` |
 | WordPress theme | every file, as `wp-content/themes/SLUG-RANDOM8/<path in the theme>` | `wordpress_themes_deploy` with `slug`, `theme_path: "SLUG-RANDOM8"` and optional `is_activated` |
 | Agency, extracted as-is | `.h5g/site.zip` | `agency-hosting_files_import-website-from-archive` with `archive_name: "site.zip"` |
@@ -110,8 +113,8 @@ curl -sS -X PATCH "$URL/$DEST?override=true" -H "X-Auth: <auth_key>" -H "X-Auth-
 
 Local files on the hosted server, deployed from an upload (step 2):
 
-- Wrong detection: run `hosting_nodejs_start-build` again with explicit values, `source_type: "archive"`, `source_options.archive_path` set to the archive's file name in the document root (check it is there with `hosting_files_list`) and `source_options.message` saying what the rebuild fixes. Store the same values with `hosting_nodejs_update-build-settings`.
-- To review detected settings before any build: upload the archive with `hosting_files_generate-upload-url` (the TUS steps are in its description), then `hosting_nodejs_build-settings-from-archive`.
+- Wrong detection: run `hosting_nodejs_start-build` again with explicit values, `source_type: "archive"`, `source_options.archive_path` set to the archive's name in the document root (upload it again if it was deleted) and `source_options.message` saying what the rebuild fixes. Store the same values with `hosting_nodejs_update-build-settings`.
+- To review detected settings before any build: upload the archive with `hosting_files_start-upload` under an `app-RANDOM8.zip` name ("Without the local deploy operations"), then `hosting_nodejs_build-settings-from-archive`.
 
 ## 4. Auto-deploy from Git
 
@@ -129,7 +132,7 @@ Agency Plan sites have no Git operations; deploy archives.
 
 1. `hosting_nodejs_list-environment-variables` for the current keys. Values come back as `********`; never send those back.
 2. Build the full set: every current key plus the new ones, with real values from the project's `.env` or the user. When the real value of an existing key is unknown, ask — do not drop it.
-3. Send it once; the app restarts. Values baked in at build time (Next.js `NEXT_PUBLIC_*`, Vite `VITE_*`) need a new build: deploy again with `hosting_deploy`; for local files uploaded to the hosted server, run `hosting_nodejs_start-build` again as in step 2.
+3. Send it once; the app restarts. Values baked in at build time (Next.js `NEXT_PUBLIC_*`, Vite `VITE_*`) need a new build: deploy again with `hosting_deploy`; for local files uploaded to the hosted server, upload the archive again (it is deleted after a completed build) and run `hosting_nodejs_start-build` with its new name.
 
 Keys use uppercase letters, digits and underscores. Never commit `.env` files or repeat secret values back to the user.
 
@@ -148,5 +151,7 @@ curl -s https://DOMAIN/ | grep -o "TEXT THE PROJECT RENDERS"
 ```
 
 A `200` alone can be a placeholder page; match real copy. A new site may serve a default page briefly — clear it with `hosting_cache_clear` and retry before calling the deploy failed.
+
+If an archive or dump you uploaded is still in the document root, tell the user to delete it now: anyone can download it.
 
 Write `.hostinger/site.json` in the project so later runs reuse the target: `{ "domain", "username" or "website_uid", "type": "static" | "nodejs" | "php" }`, keeping any fields already there.

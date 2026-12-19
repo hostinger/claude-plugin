@@ -75,8 +75,8 @@ the user can follow and approve, not a script.
 ### Check both tool groups, not just "some Hostinger tools"
 
 The build needs **two** groups of connector operations. Both come from the Hostinger Connector, the
-hosted Hostinger server: the Hostinger plugin brings it to Claude Code, and your tool's route adds it
-elsewhere. An older setup can have only one of them (a scoped server such as `hostinger-hosting`, or a
+hosted Hostinger server: the Hostinger plugin brings it to Claude Code and Cursor, and your tool's route
+adds it elsewhere. An older setup can have only one of them (a scoped server such as `hostinger-hosting`, or a
 local one with no ecommerce tools), so check each group on its own:
 
 | Group | Operations | Needed by |
