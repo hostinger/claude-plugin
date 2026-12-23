@@ -134,10 +134,13 @@ and deploy only its Node.js frontend, leaving `/cms` alone; still pass the setti
    in the sandbox's network settings, then call `hosting_files_start-upload` again with `upload_url`
    and `file` and run the new command. If they cannot, ask them to upload the archive as
    `public_html/app.zip` in hPanel's File Manager, then go on with item 2.
-2. `hosting_nodejs_start-build` with `domain`, `node_version: 22`, `app_type`, `output_directory`,
-   `build_script: "build"`, `package_manager: "npm"`, `source_type: "archive"` and `source_options`
-   `{ "archive_path": "app.zip", "message": "<what this deploy ships>" }`. It returns the build `uuid`.
-3. After Step 4, Step 5's *No source archive served* check must pass: when `app.zip` is still served,
+2. `hosting_nodejs_update-build-settings` with `domain`, `node_version: 22`, `app_type`,
+   `output_directory`, `build_script: "build"` and `package_manager: "npm"`. Later builds (an hPanel
+   redeploy, saving environment variables) use these stored settings.
+3. `hosting_nodejs_start-build` with `domain`, the same settings, `source_type: "archive"` and
+   `source_options` `{ "archive_path": "app.zip", "message": "<what this deploy ships>" }`. It returns
+   the build `uuid`.
+4. After Step 4, Step 5's *No source archive served* check must pass: when `app.zip` is still served,
    delete `domains/<domain>/public_html/app.zip` (ask before turning on SSH for `hosting_shell_run`).
 
 Either way this **overwrites the website root** (expected) and keeps the backend's paths intact

@@ -98,7 +98,7 @@ curl -sS -X PATCH "$URL/$DEST?override=true" -H "X-Auth: <auth_key>" -H "X-Auth-
 | Project | `DEST` | Then |
 | --- | --- | --- |
 | Static or PHP | `site-RANDOM8.zip` | `hosting_websites_deploy-static-site-archive` with `archive_path: "site-RANDOM8.zip"`, then poll the `job_id` it returns with `hosting_jobs_status` |
-| Node.js | `app-RANDOM8.zip` | `hosting_nodejs_build-settings-from-archive` with `archive_path: "app-RANDOM8.zip"`, then `hosting_nodejs_start-build` with those settings, `source_type: "archive"`, `source_options.archive_path: "app-RANDOM8.zip"` and `source_options.message` summarizing what this deploy changes, written like a commit message |
+| Node.js | `app-RANDOM8.zip` | `hosting_nodejs_build-settings-from-archive` with `archive_path: "app-RANDOM8.zip"`, then `hosting_nodejs_update-build-settings` with those settings (later builds use the stored ones), then `hosting_nodejs_start-build` with the same settings, `source_type: "archive"`, `source_options.archive_path: "app-RANDOM8.zip"` and `source_options.message` summarizing what this deploy changes, written like a commit message |
 | WordPress plugin | every file, as `wp-content/plugins/SLUG-RANDOM8/<path in the plugin>` | `wordpress_plugins_deploy` with `slug` and `plugin_path: "SLUG-RANDOM8"` |
 | WordPress theme | every file, as `wp-content/themes/SLUG-RANDOM8/<path in the theme>` | `wordpress_themes_deploy` with `slug`, `theme_path: "SLUG-RANDOM8"` and optional `is_activated` |
 | Agency, extracted as-is | `.h5g/site.zip` | `agency-hosting_files_import-website-from-archive` with `archive_name: "site.zip"` |
@@ -109,11 +109,11 @@ curl -sS -X PATCH "$URL/$DEST?override=true" -H "X-Auth: <auth_key>" -H "X-Auth-
 `hosting_deploy` returns a `buildUuid` at once; the build runs on the server and takes minutes. Track it — and a build started with `hosting_nodejs_start-build` after an upload — with `hosting_get-deployment` (`domain`, optionally `buildUuid`; the latest build by default), polling every 10–20 s until `build.state` is `completed` or `failed`. It returns the build, its log and the stored build settings; pass the previous `logs.lines` as `fromLine` to read only new output.
 
 - Failed build: the response already carries `analysis` (fetched once per build; the API allows 5 a minute).
-- Wrong detection (framework, `output_directory`, entry file or runtime, such as a TypeScript entry for an app that should run its built `dist/server.js` on Node): deploy again with `appType`, `outputDirectory`, `buildScript`, `entryFile` or `runtime` set. An archive deploy sends its settings with the request and leaves the stored ones alone; a Git deploy also stores these values, so later pushes build with them.
+- Wrong detection (framework, `output_directory`, entry file or runtime, such as a TypeScript entry for an app that should run its built `dist/server.js` on Node): deploy again with `appType`, `outputDirectory`, `buildScript`, `entryFile` or `runtime` set. Archive and Git deploys both store these values, so later builds (Git pushes, hPanel redeploys) use them too.
 
 Local files on the hosted server, deployed from an upload (step 2):
 
-- Wrong detection: run `hosting_nodejs_start-build` again with explicit values, `source_type: "archive"`, `source_options.archive_path` set to the archive's name in the document root (upload it again if it was deleted) and `source_options.message` saying what the rebuild fixes. Store the same values with `hosting_nodejs_update-build-settings`.
+- Wrong detection: store explicit values with `hosting_nodejs_update-build-settings`, then run `hosting_nodejs_start-build` again with the same values, `source_type: "archive"`, `source_options.archive_path` set to the archive's name in the document root (upload it again if it was deleted) and `source_options.message` saying what the rebuild fixes.
 - To review detected settings before any build: upload the archive with `hosting_files_start-upload` under an `app-RANDOM8.zip` name ("Without the local deploy operations"), then `hosting_nodejs_build-settings-from-archive`.
 
 ## 4. Auto-deploy from Git
