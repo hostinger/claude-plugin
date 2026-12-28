@@ -1,0 +1,34 @@
+name: listing-drift
+
+# Weekly check that Anthropic's official Claude Code marketplace still installs
+# a recent commit of this plugin. Opens one `listing-drift` issue when the oldest
+# change missing from the listing is over 7 days old or the listing can't be
+# read, updates it on later runs, and closes it once the listing catches up.
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: listing-drift
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: github-public-c2-m8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Check the marketplace listing
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/check-listing-drift.mjs
